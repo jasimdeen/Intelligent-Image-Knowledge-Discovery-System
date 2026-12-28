@@ -20,16 +20,84 @@ import { HistoryScreen } from './components/HistoryScreen';
 import { ProgressScreen } from './components/ProgressScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 
+const SCREEN_PATHS: Record<Screen, string> = {
+  splash: '/',
+  login: '/login',
+  dashboard: '/dashboard',
+  scan: '/upload',
+  result: '/result',
+  challenge: '/modules',
+  history: '/history',
+  progress: '/progress',
+  settings: '/profile',
+};
+
+function parseRouteFromHash(): { screen: Screen | null; recordId: string | null } {
+  const raw = window.location.hash.replace(/^#/, '');
+  if (!raw || raw === '/') return { screen: 'splash', recordId: null };
+  if (raw.startsWith('/result/')) {
+    const recordId = decodeURIComponent(raw.slice('/result/'.length));
+    return { screen: 'result', recordId: recordId || null };
+  }
+  const match = (Object.entries(SCREEN_PATHS) as Array<[Screen, string]>).find(
+    ([, path]) => path === raw
+  );
+  return { screen: match ? match[0] : null, recordId: null };
+}
+
+function getInitialRoute(loggedIn: boolean, history: ScanRecord[]): { screen: Screen; recordId: string | null } {
+  const { screen, recordId } = parseRouteFromHash();
+  if (!loggedIn) {
+    return {
+      screen: screen === 'login' ? 'login' : 'splash',
+      recordId: null,
+    };
+  }
+  if (!screen || screen === 'splash' || screen === 'login') {
+    return { screen: 'dashboard', recordId: null };
+  }
+  if (screen === 'result') {
+    if (recordId && history.some((h) => h.id === recordId)) {
+      return { screen: 'result', recordId };
+    }
+    return { screen: history.length > 0 ? 'result' : 'scan', recordId: history[0]?.id ?? null };
+  }
+  return { screen, recordId: null };
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
-  const [screen, setScreen] = useState<Screen>(() =>
-    loadAppState().profile.loggedIn ? 'dashboard' : 'splash'
-  );
-  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [initialRoute] = useState(() => {
+    const loaded = loadAppState();
+    return getInitialRoute(loaded.profile.loggedIn, loaded.history);
+  });
+  const [screen, setScreen] = useState<Screen>(initialRoute.screen);
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(initialRoute.recordId);
   const [loginMode, setLoginMode] = useState<'login' | 'register'>('login');
   const [lastImage, setLastImage] = useState<ResizedImageResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
+
+  // Sync URL hash with current screen & record so refresh and back/forward work
+  useEffect(() => {
+    const targetHash =
+      screen === 'result' && activeRecordId
+        ? `#/result/${encodeURIComponent(activeRecordId)}`
+        : `#${SCREEN_PATHS[screen]}`;
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(null, '', targetHash);
+    }
+  }, [screen, activeRecordId]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = getInitialRoute(state.profile.loggedIn, state.history);
+      setScreen(next.screen);
+      setActiveRecordId(next.recordId);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [state.profile.loggedIn, state.history]);
 
   // Persist state to localStorage
   useEffect(() => {
@@ -151,6 +219,25 @@ export default function App() {
     setState((prev) => computeUpdatedStateForChallenge(prev, completion));
   };
 
+  const handleSignOut = () => {
+    setState((prev) => {
+      const nextState: AppState = {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          loggedIn: false,
+        },
+      };
+      saveAppState(nextState);
+      return nextState;
+    });
+    setActiveRecordId(null);
+    setScanError(null);
+    setLoginMode('login');
+    window.history.replaceState(null, '', '#/');
+    setScreen('splash');
+  };
+
   const handleOpenScan = (id: string) => {
     setActiveRecordId(id);
     setScreen('result');
@@ -217,10 +304,7 @@ export default function App() {
           theme: state.preferences.theme === 'dark' ? 'light' : 'dark',
         })
       }
-      onSignOut={() => {
-        setLoginMode('login');
-        setScreen('splash');
-      }}
+      onSignOut={handleSignOut}
     >
       {screen === 'dashboard' && (
         <DashboardScreen
@@ -306,7 +390,7 @@ export default function App() {
           profileName={state.profile.name}
           preferences={state.preferences}
           onUpdatePreferences={updatePreferences}
-          onSwitchProfile={() => setScreen('login')}
+          onSwitchProfile={handleSignOut}
           onResetData={handleResetAll}
         />
       )}
