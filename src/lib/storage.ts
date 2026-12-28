@@ -5,13 +5,15 @@ const STORAGE_KEY = 'ikds_student_state_v1';
 export const DEFAULT_STATE: AppState = {
   profile: {
     name: '',
+    email: '',
+    course: 'BCA',
     roleLabel: 'Student Explorer',
     loggedIn: false,
   },
   preferences: {
     level: 'school',
     language: 'en',
-    theme: 'light',
+    theme: 'dark',
     autoSpeak: false,
   },
   history: [],

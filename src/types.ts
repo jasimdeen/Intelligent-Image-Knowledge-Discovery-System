@@ -86,6 +86,8 @@ export interface ChallengeCompletion {
 
 export interface UserProfile {
   name: string;
+  email?: string;
+  course?: string;
   roleLabel: string;
   loggedIn: boolean;
 }
