@@ -1,0 +1,6 @@
+{
+  "name": "Intelligent Image Knowledge Discovery System",
+  "description": "Scan everyday objects with your camera and discover how they connect to Biology, Physics, Chemistry, and Maths with interactive knowledge maps, challenges, quizzes, and multilingual voice read-aloud.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

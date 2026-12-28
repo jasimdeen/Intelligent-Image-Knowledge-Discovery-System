@@ -1,0 +1,288 @@
+import { useEffect, useState } from 'react';
+import type { AppPreferences, AppState, ChallengeCompletion, ScanRecord, Screen } from './types';
+import {
+  computeUpdatedStateForChallenge,
+  computeUpdatedStateForScan,
+  loadAppState,
+  resetAppState,
+  saveAppState,
+} from './lib/storage';
+import { analyzeImage, ApiError } from './lib/api';
+import type { ResizedImageResult } from './lib/imageUtils';
+import { SplashScreen } from './components/SplashScreen';
+import { DemoLoginScreen } from './components/DemoLoginScreen';
+import { AppShell } from './components/AppShell';
+import { DashboardScreen } from './components/DashboardScreen';
+import { ScanScreen } from './components/ScanScreen';
+import { ResultScreen } from './components/ResultScreen';
+import { ChallengeScreen } from './components/ChallengeScreen';
+import { HistoryScreen } from './components/HistoryScreen';
+import { ProgressScreen } from './components/ProgressScreen';
+import { SettingsScreen } from './components/SettingsScreen';
+
+export default function App() {
+  const [state, setState] = useState<AppState>(() => loadAppState());
+  const [screen, setScreen] = useState<Screen>(() =>
+    loadAppState().profile.loggedIn ? 'dashboard' : 'splash'
+  );
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [lastImage, setLastImage] = useState<ResizedImageResult | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+
+  // Persist state to localStorage
+  useEffect(() => {
+    saveAppState(state);
+  }, [state]);
+
+  // Sync Tailwind dark mode class & document lang for Tamil/Hindi font switching
+  useEffect(() => {
+    const root = document.documentElement;
+    if (state.preferences.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    root.lang = state.preferences.language;
+  }, [state.preferences.theme, state.preferences.language]);
+
+  const updatePreferences = (patch: Partial<AppPreferences>) => {
+    setState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, ...patch },
+    }));
+  };
+
+  const handleLoginComplete = (name: string) => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        name,
+        loggedIn: true,
+      },
+    }));
+    setScreen('dashboard');
+  };
+
+  const handleAnalyze = async (image: ResizedImageResult, confirmedObject?: string) => {
+    setIsAnalyzing(true);
+    setScanError(null);
+    setLastImage(image);
+    try {
+      const result = await analyzeImage({
+        imageBase64: image.base64,
+        mimeType: image.mimeType,
+        level: state.preferences.level,
+        language: state.preferences.language,
+        confirmedObject,
+      });
+
+      const id =
+        confirmedObject && activeRecordId
+          ? activeRecordId
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+      const existing = state.history.find((h) => h.id === id);
+      const record: ScanRecord = {
+        id,
+        timestamp: Date.now(),
+        thumbnail: image.thumbnail,
+        level: state.preferences.level,
+        language: state.preferences.language,
+        result,
+        saved: existing?.saved ?? false,
+      };
+
+      setState((prev) => computeUpdatedStateForScan(prev, record));
+      setActiveRecordId(record.id);
+      setScreen('result');
+    } catch (err) {
+      setScanError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not analyze the image right now. Please try again.'
+      );
+      if (screen !== 'scan') {
+        setScreen('scan');
+      }
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleToggleSave = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      history: prev.history.map((h) =>
+        h.id === id ? { ...h, saved: !h.saved } : h
+      ),
+    }));
+  };
+
+  const handleDeleteRecord = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      history: prev.history.filter((h) => h.id !== id),
+    }));
+    if (activeRecordId === id) {
+      setActiveRecordId(null);
+      setScreen('history');
+    }
+  };
+
+  const handleQuizComplete = (recordId: string, score: number, total: number) => {
+    setState((prev) => ({
+      ...prev,
+      history: prev.history.map((h) =>
+        h.id === recordId ? { ...h, quizScore: score, quizTotal: total } : h
+      ),
+      quizAttempts: prev.quizAttempts + 1,
+      totalQuizCorrect: prev.totalQuizCorrect + score,
+      totalQuizQuestions: prev.totalQuizQuestions + total,
+      totalPoints: prev.totalPoints + score * 10,
+    }));
+  };
+
+  const handleChallengeVerified = (completion: ChallengeCompletion) => {
+    setState((prev) => computeUpdatedStateForChallenge(prev, completion));
+  };
+
+  const handleOpenScan = (id: string) => {
+    setActiveRecordId(id);
+    setScreen('result');
+  };
+
+  const handleResetAll = () => {
+    const fresh = resetAppState();
+    setState(fresh);
+    setActiveRecordId(null);
+    setLastImage(null);
+    setScreen('splash');
+  };
+
+  if (screen === 'splash') {
+    return (
+      <SplashScreen
+        language={state.preferences.language}
+        onLanguageChange={(language) => updatePreferences({ language })}
+        onContinue={() => setScreen('login')}
+      />
+    );
+  }
+
+  if (screen === 'login') {
+    return (
+      <DemoLoginScreen
+        initialName={state.profile.name}
+        level={state.preferences.level}
+        language={state.preferences.language}
+        onLevelChange={(level) => updatePreferences({ level })}
+        onLanguageChange={(language) => updatePreferences({ language })}
+        onComplete={handleLoginComplete}
+      />
+    );
+  }
+
+  const activeRecord = activeRecordId
+    ? state.history.find((h) => h.id === activeRecordId) ?? null
+    : null;
+
+  return (
+    <AppShell
+      activeScreen={screen}
+      onNavigate={(next) => {
+        setScanError(null);
+        setScreen(next);
+      }}
+      language={state.preferences.language}
+      theme={state.preferences.theme}
+      onToggleTheme={() =>
+        updatePreferences({
+          theme: state.preferences.theme === 'dark' ? 'light' : 'dark',
+        })
+      }
+    >
+      {screen === 'dashboard' && (
+        <DashboardScreen
+          state={state}
+          onNavigate={setScreen}
+          onOpenScan={handleOpenScan}
+        />
+      )}
+
+      {screen === 'scan' && (
+        <ScanScreen
+          language={state.preferences.language}
+          level={state.preferences.level}
+          isAnalyzing={isAnalyzing}
+          error={scanError}
+          onAnalyze={(img) => handleAnalyze(img)}
+          onClearError={() => setScanError(null)}
+        />
+      )}
+
+      {screen === 'result' && activeRecord && (
+        <ResultScreen
+          record={activeRecord}
+          language={state.preferences.language}
+          autoSpeak={state.preferences.autoSpeak}
+          canReanalyze={Boolean(lastImage && lastImage.thumbnail === activeRecord.thumbnail)}
+          isReanalyzing={isAnalyzing}
+          onBack={() => setScreen('scan')}
+          onToggleSave={handleToggleSave}
+          onConfirmObject={(name) => {
+            if (lastImage) {
+              handleAnalyze(lastImage, name);
+            }
+          }}
+          onQuizComplete={handleQuizComplete}
+          onScanAnother={() => setScreen('scan')}
+        />
+      )}
+
+      {screen === 'result' && !activeRecord && (
+        <ScanScreen
+          language={state.preferences.language}
+          level={state.preferences.level}
+          isAnalyzing={isAnalyzing}
+          error={scanError}
+          onAnalyze={(img) => handleAnalyze(img)}
+          onClearError={() => setScanError(null)}
+        />
+      )}
+
+      {screen === 'challenge' && (
+        <ChallengeScreen
+          language={state.preferences.language}
+          level={state.preferences.level}
+          completedChallenges={state.completedChallenges}
+          onChallengeVerified={handleChallengeVerified}
+        />
+      )}
+
+      {screen === 'history' && (
+        <HistoryScreen
+          history={state.history}
+          language={state.preferences.language}
+          onOpenScan={handleOpenScan}
+          onToggleSave={handleToggleSave}
+          onDelete={handleDeleteRecord}
+          onGoScan={() => setScreen('scan')}
+        />
+      )}
+
+      {screen === 'progress' && <ProgressScreen state={state} />}
+
+      {screen === 'settings' && (
+        <SettingsScreen
+          profileName={state.profile.name}
+          preferences={state.preferences}
+          onUpdatePreferences={updatePreferences}
+          onSwitchProfile={() => setScreen('login')}
+          onResetData={handleResetAll}
+        />
+      )}
+    </AppShell>
+  );
+}
