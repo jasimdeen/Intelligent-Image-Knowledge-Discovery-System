@@ -26,6 +26,7 @@ export default function App() {
     loadAppState().profile.loggedIn ? 'dashboard' : 'splash'
   );
   const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
+  const [loginMode, setLoginMode] = useState<'login' | 'register'>('login');
   const [lastImage, setLastImage] = useState<ResizedImageResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -53,12 +54,14 @@ export default function App() {
     }));
   };
 
-  const handleLoginComplete = (name: string) => {
+  const handleLoginComplete = (profile: { name: string; email: string; course: string }) => {
     setState((prev) => ({
       ...prev,
       profile: {
         ...prev.profile,
-        name,
+        name: profile.name,
+        email: profile.email,
+        course: profile.course,
         loggedIn: true,
       },
     }));
@@ -166,7 +169,14 @@ export default function App() {
       <SplashScreen
         language={state.preferences.language}
         onLanguageChange={(language) => updatePreferences({ language })}
-        onContinue={() => setScreen('login')}
+        onContinue={() => {
+          setLoginMode('login');
+          setScreen('login');
+        }}
+        onOpenRegister={() => {
+          setLoginMode('register');
+          setScreen('login');
+        }}
       />
     );
   }
@@ -175,10 +185,14 @@ export default function App() {
     return (
       <DemoLoginScreen
         initialName={state.profile.name}
+        initialEmail={state.profile.email}
+        initialCourse={state.profile.course}
+        initialMode={loginMode}
         level={state.preferences.level}
         language={state.preferences.language}
         onLevelChange={(level) => updatePreferences({ level })}
         onLanguageChange={(language) => updatePreferences({ language })}
+        onBack={() => setScreen('splash')}
         onComplete={handleLoginComplete}
       />
     );
@@ -197,17 +211,23 @@ export default function App() {
       }}
       language={state.preferences.language}
       theme={state.preferences.theme}
+      profileName={state.profile.name}
       onToggleTheme={() =>
         updatePreferences({
           theme: state.preferences.theme === 'dark' ? 'light' : 'dark',
         })
       }
+      onSignOut={() => {
+        setLoginMode('login');
+        setScreen('splash');
+      }}
     >
       {screen === 'dashboard' && (
         <DashboardScreen
           state={state}
           onNavigate={setScreen}
           onOpenScan={handleOpenScan}
+          onQuickAnalyze={(img) => handleAnalyze(img)}
         />
       )}
 
@@ -265,9 +285,16 @@ export default function App() {
         <HistoryScreen
           history={state.history}
           language={state.preferences.language}
+          quizAttempts={state.quizAttempts}
+          totalQuizCorrect={state.totalQuizCorrect}
+          totalQuizQuestions={state.totalQuizQuestions}
           onOpenScan={handleOpenScan}
           onToggleSave={handleToggleSave}
           onDelete={handleDeleteRecord}
+          onClearAll={() => {
+            setState((prev) => ({ ...prev, history: [] }));
+            setActiveRecordId(null);
+          }}
           onGoScan={() => setScreen('scan')}
         />
       )}
