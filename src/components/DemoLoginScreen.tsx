@@ -1,192 +1,218 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowRight, BookOpen, GraduationCap, Compass } from 'lucide-react';
+import { ArrowLeft, Compass, BookOpen, GraduationCap } from 'lucide-react';
 import type { Language, Level } from '../types';
-import { LANGUAGE_NAMES, UI } from '../lib/i18n';
+import { LANGUAGE_NAMES } from '../lib/i18n';
 
 interface DemoLoginScreenProps {
   initialName: string;
+  initialEmail?: string;
+  initialCourse?: string;
+  initialMode?: 'login' | 'register';
   level: Level;
   language: Language;
   onLevelChange: (level: Level) => void;
   onLanguageChange: (lang: Language) => void;
-  onComplete: (name: string) => void;
+  onBack?: () => void;
+  onComplete: (profile: { name: string; email: string; course: string }) => void;
 }
 
 export function DemoLoginScreen({
   initialName,
+  initialEmail = '',
+  initialCourse = 'BCA',
+  initialMode = 'login',
   level,
   language,
   onLevelChange,
   onLanguageChange,
+  onBack,
   onComplete,
 }: DemoLoginScreenProps) {
-  const t = UI[language];
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState(initialName);
+  const [email, setEmail] = useState(initialEmail);
+  const [password, setPassword] = useState('');
+  const [course, setCourse] = useState(initialCourse || 'BCA');
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    onComplete(name.trim() || 'Student');
+    const derivedName =
+      name.trim() ||
+      (email.includes('@') ? email.split('@')[0].replace(/[._-]+/g, ' ') : '') ||
+      'Student';
+    const formattedName = derivedName.toUpperCase();
+    onComplete({
+      name: formattedName,
+      email: email.trim() || 'student@iikds.edu',
+      course: course.trim() || 'BCA',
+    });
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm animate-gentle-pop">
-        {/* Left visual editorial panel on desktop */}
-        <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between p-8 bg-slate-900 text-white">
-          <img
-            src="/src/assets/images/science_hero_discovery_1798450661126.jpg"
-            alt="Botanical leaf, prism, and compass on laboratory desk"
-            referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover opacity-50"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-900/55 to-slate-900/40" />
-
-          <div className="relative z-10 flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center">
-              <Compass className="w-5 h-5 text-teal-300" />
-            </div>
-            <span className="font-display font-semibold text-base">{t.appName}</span>
+    <div className="min-h-screen iikds-login-bg flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl shadow-indigo-950/35 p-7 sm:p-9 animate-gentle-pop">
+        {/* Top icon */}
+        <div className="flex flex-col items-center text-center mb-6">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-white shadow-md mb-3">
+            <Compass className="w-6 h-6" />
           </div>
-
-          <div className="relative z-10">
-            <p className="text-sm font-medium text-teal-300 mb-2">School & College Learning</p>
-            <h2 className="font-display font-bold text-2xl leading-snug mb-3">
-              {t.heroTitle}
-            </h2>
-            <p className="text-sm text-slate-200 leading-relaxed">
-              {t.heroSubtitle}
-            </p>
-          </div>
+          <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
+            {mode === 'login' ? 'Welcome Back!' : 'Create Account'}
+          </h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {mode === 'login'
+              ? 'Login to your IIKDS account'
+              : 'Start discovering knowledge from images'}
+          </p>
         </div>
 
-        {/* Right form panel */}
-        <div className="lg:col-span-7 p-6 sm:p-10">
-          <div className="flex items-center gap-2.5 lg:hidden mb-6">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 flex items-center justify-center">
-              <Compass className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-            </div>
-            <span className="font-display font-semibold text-base text-slate-900 dark:text-white">
-              {t.appName}
-            </span>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'register' && (
+            <>
+              <div>
+                <label
+                  htmlFor="iikds-name"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Full Name
+                </label>
+                <input
+                  id="iikds-name"
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your name"
+                  required
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="iikds-course"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Course / Department
+                </label>
+                <input
+                  id="iikds-course"
+                  type="text"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                  placeholder="e.g., BCA, B.Sc, Class 12"
+                  className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+            </>
+          )}
+
+          <div>
+            <label
+              htmlFor="iikds-email"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
+              Email Address
+            </label>
+            <input
+              id="iikds-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required={mode === 'register'}
+              className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
           </div>
 
-          <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900 dark:text-white mb-2">
-            {t.demoLoginTitle}
-          </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mb-7 leading-relaxed">
-            {t.demoLoginSubtitle}
+          <div>
+            <label
+              htmlFor="iikds-password"
+              className="block text-xs font-semibold text-slate-700 mb-1.5"
+            >
+              Password
+            </label>
+            <input
+              id="iikds-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+
+          {/* Study Level & Language compact row */}
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            {([
+              { id: 'school' as Level, label: 'School', Icon: BookOpen },
+              { id: 'college' as Level, label: 'College', Icon: GraduationCap },
+            ]).map(({ id, label, Icon }) => {
+              const active = level === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onLevelChange(id)}
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-indigo-50 border-indigo-500 text-indigo-700'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100">
+            {(['en', 'ta', 'hi'] as Language[]).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => onLanguageChange(lang)}
+                className={`py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                  language === lang
+                    ? 'bg-white text-indigo-700 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {LANGUAGE_NAMES[lang]}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2"
+          >
+            {mode === 'login' ? 'Login' : 'Register'}
+          </button>
+        </form>
+
+        <div className="mt-5 text-center space-y-2">
+          <p className="text-xs text-slate-600">
+            {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+            <button
+              type="button"
+              onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+              className="font-semibold text-blue-600 hover:underline cursor-pointer"
+            >
+              {mode === 'login' ? 'Register Now' : 'Login'}
+            </button>
           </p>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Name */}
-            <div>
-              <label
-                htmlFor="student-name"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2"
-              >
-                {t.studentNameLabel}
-              </label>
-              <input
-                id="student-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t.studentNamePlaceholder}
-                maxLength={40}
-                className="w-full px-4 py-3 min-h-[48px] rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-shadow"
-              />
-            </div>
-
-            {/* Study Level */}
-            <div>
-              <span className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                {t.chooseLevel}
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  { id: 'school' as Level, label: t.school, desc: t.schoolDesc, Icon: BookOpen },
-                  { id: 'college' as Level, label: t.college, desc: t.collegeDesc, Icon: GraduationCap },
-                ]).map(({ id, label, desc, Icon }) => {
-                  const active = level === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => onLevelChange(id)}
-                      className={`text-left p-4 rounded-2xl border transition-all cursor-pointer min-h-[84px] ${
-                        active
-                          ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-500 dark:border-indigo-400'
-                          : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 mb-1">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            active
-                              ? 'text-indigo-600 dark:text-indigo-400'
-                              : 'text-slate-500 dark:text-slate-400'
-                          }`}
-                        />
-                        <span
-                          className={`font-semibold text-sm ${
-                            active
-                              ? 'text-indigo-900 dark:text-indigo-200'
-                              : 'text-slate-900 dark:text-slate-100'
-                          }`}
-                        >
-                          {label}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-snug">
-                        {desc}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Language */}
-            <div>
-              <span className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                {t.chooseLanguage}
-              </span>
-              <div className="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800">
-                {(['en', 'ta', 'hi'] as Language[]).map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => onLanguageChange(lang)}
-                    className={`py-2.5 px-3 min-h-[44px] rounded-xl text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
-                      language === lang
-                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {LANGUAGE_NAMES[lang]}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="pt-2 flex flex-col sm:flex-row gap-3">
-              <button
-                type="submit"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] text-white font-semibold text-sm transition-all cursor-pointer"
-              >
-                <span className="whitespace-nowrap">{t.enterApp}</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onComplete('Guest Explorer')}
-                className="px-5 py-3.5 min-h-[48px] rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {t.quickDemo}
-              </button>
-            </div>
-          </form>
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Home</span>
+            </button>
+          )}
         </div>
       </div>
     </div>

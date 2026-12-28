@@ -1,141 +1,293 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
-  Home,
-  Camera,
-  Trophy,
+  LayoutDashboard,
+  Upload,
+  BookOpen,
   History,
-  BarChart3,
-  Settings,
+  User,
+  Brain,
+  Sparkles,
   Sun,
   Moon,
-  Compass,
+  Menu,
+  X,
+  LogOut,
 } from 'lucide-react';
 import type { Language, Screen, Theme } from '../types';
-import { UI } from '../lib/i18n';
 
 interface AppShellProps {
   activeScreen: Screen;
   onNavigate: (screen: Screen) => void;
   language: Language;
   theme: Theme;
+  profileName?: string;
   onToggleTheme: () => void;
+  onSignOut?: () => void;
   children: ReactNode;
 }
 
 export function AppShell({
   activeScreen,
   onNavigate,
-  language,
   theme,
+  profileName,
   onToggleTheme,
+  onSignOut,
   children,
 }: AppShellProps) {
-  const t = UI[language];
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const navItems: Array<{ id: Screen; label: string; Icon: typeof Home }> = [
-    { id: 'dashboard', label: t.navHome, Icon: Home },
-    { id: 'challenge', label: t.navChallenge, Icon: Trophy },
-    { id: 'scan', label: t.navScan, Icon: Camera },
-    { id: 'history', label: t.navHistory, Icon: History },
-    { id: 'progress', label: t.navProgress, Icon: BarChart3 },
+  const navItems: Array<{
+    id: string;
+    screen: Screen;
+    label: string;
+    Icon: typeof LayoutDashboard;
+    matchScreens: Screen[];
+  }> = [
+    {
+      id: 'dashboard',
+      screen: 'dashboard',
+      label: 'Dashboard',
+      Icon: LayoutDashboard,
+      matchScreens: ['dashboard'],
+    },
+    {
+      id: 'upload',
+      screen: 'scan',
+      label: 'Image Upload',
+      Icon: Upload,
+      matchScreens: ['scan'],
+    },
+    {
+      id: 'modules',
+      screen: 'challenge',
+      label: 'Learning Modules',
+      Icon: BookOpen,
+      matchScreens: ['challenge'],
+    },
+    {
+      id: 'history',
+      screen: 'history',
+      label: 'Recognition History',
+      Icon: History,
+      matchScreens: ['history'],
+    },
+    {
+      id: 'profile',
+      screen: 'settings',
+      label: 'My Profile',
+      Icon: User,
+      matchScreens: ['settings'],
+    },
+    {
+      id: 'interactive',
+      screen: 'progress',
+      label: 'Interactive Learning',
+      Icon: Sparkles,
+      matchScreens: ['progress'],
+    },
+    {
+      id: 'ai',
+      screen: 'result',
+      label: 'AI Recognition',
+      Icon: Brain,
+      matchScreens: ['result'],
+    },
   ];
 
-  const isNavActive = (id: Screen) => {
-    if (id === 'scan' && activeScreen === 'result') return true;
-    return activeScreen === id;
+  const handleNav = (screen: Screen) => {
+    setMobileOpen(false);
+    onNavigate(screen);
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
-      {/* Compact sticky top bar (<= 56px) */}
-      <header className="sticky top-0 z-30 h-14 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80">
-        <div className="w-full max-w-6xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+  const isDark = theme === 'dark';
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
+      {/* Brand header */}
+      <button
+        type="button"
+        onClick={() => handleNav('dashboard')}
+        className="flex items-center gap-3 px-4 py-5 text-left cursor-pointer"
+      >
+        <div className="leading-tight">
+          <div
+            className={`font-display font-extrabold text-xl tracking-tight ${
+              isDark ? 'text-white' : 'text-slate-900'
+            }`}
+          >
+            IIKDS
+          </div>
+          <div
+            className={`text-[11px] font-medium ${
+              isDark ? 'text-slate-400' : 'text-slate-500'
+            }`}
+          >
+            Knowledge Discovery
+          </div>
+        </div>
+      </button>
+
+      {/* Navigation links */}
+      <nav className="flex-1 px-3 py-2 space-y-1.5 overflow-y-auto" aria-label="Sidebar navigation">
+        {navItems.map(({ id, screen, label, Icon, matchScreens }) => {
+          const active = matchScreens.includes(activeScreen);
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => handleNav(screen)}
+              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                active
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
+                  : isDark
+                  ? 'text-slate-300 hover:text-white hover:bg-white/8'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px] shrink-0" />
+              <span className="truncate">{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Bottom controls */}
+      <div
+        className={`p-3 border-t space-y-1.5 ${
+          isDark ? 'border-white/10' : 'border-slate-200'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+            isDark
+              ? 'text-slate-300 hover:text-white hover:bg-white/8'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
+
+        {onSignOut && (
           <button
             type="button"
-            onClick={() => onNavigate('dashboard')}
-            className="flex items-center gap-2 text-slate-900 dark:text-white whitespace-nowrap shrink-0 cursor-pointer min-h-[44px]"
+            onClick={onSignOut}
+            className={`w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer ${
+              isDark
+                ? 'text-rose-300 hover:text-rose-200 hover:bg-rose-500/10'
+                : 'text-rose-600 hover:bg-rose-50'
+            }`}
           >
-            <Compass className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <span className="font-display font-bold text-base tracking-tight truncate max-w-[190px] sm:max-w-none">
-              {t.appName}
-            </span>
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
           </button>
+        )}
+      </div>
+    </div>
+  );
 
-          <div className="flex items-center gap-1 shrink-0">
+  return (
+    <div
+      className={`min-h-screen flex ${
+        isDark
+          ? 'iikds-cosmic-bg text-slate-100'
+          : 'bg-slate-50 text-slate-900'
+      }`}
+    >
+      {/* Desktop left sidebar */}
+      <aside
+        className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r ${
+          isDark
+            ? 'bg-[#090f26]/90 border-white/10 backdrop-blur-xl'
+            : 'bg-white border-slate-200'
+        }`}
+      >
+        {sidebarContent}
+      </aside>
+
+      {/* Mobile slide-over drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside
+            className={`relative z-10 w-64 max-w-[82vw] h-full border-r ${
+              isDark
+                ? 'bg-[#090f26] border-white/10'
+                : 'bg-white border-slate-200'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close menu"
+              className="absolute top-4 right-3 w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
+      {/* Main area */}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-60">
+        {/* Mobile top bar */}
+        <header
+          className={`lg:hidden sticky top-0 z-20 h-14 px-4 flex items-center justify-between border-b backdrop-blur-md ${
+            isDark
+              ? 'bg-[#090f26]/85 border-white/10'
+              : 'bg-white/90 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open menu"
+              className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer hover:bg-white/10"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="font-display font-extrabold text-lg">IIKDS</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {profileName && (
+              <span className="text-xs font-semibold truncate max-w-[120px] opacity-80">
+                {profileName}
+              </span>
+            )}
             <button
               type="button"
               onClick={onToggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              aria-label="Toggle theme"
+              className="w-9 h-9 rounded-lg flex items-center justify-center cursor-pointer hover:bg-white/10"
             >
-              {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('settings')}
-              aria-label={t.settingsTitle}
-              className={`w-10 h-10 min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
-                activeScreen === 'settings'
-                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
-            >
-              <Settings className="w-5 h-5" />
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main scrollable content with bottom nav clearance */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24">
-        {children}
-      </main>
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {children}
+        </main>
 
-      {/* Fixed Bottom Navigation Dock (compact 64px height) */}
-      <nav
-        aria-label="Primary navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 pb-safe bg-white/92 dark:bg-slate-900/92 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800/80 md:bg-transparent md:dark:bg-transparent md:border-t-0 md:pointer-events-none md:pb-4"
-      >
-        <div className="w-full max-w-xl mx-auto grid grid-cols-5 h-16 items-center px-1 md:pointer-events-auto md:bg-white/92 md:dark:bg-slate-900/92 md:backdrop-blur-md md:border md:border-slate-200 md:dark:border-slate-800 md:rounded-2xl md:shadow-lg md:shadow-slate-900/5">
-          {navItems.map(({ id, label, Icon }) => {
-            const active = isNavActive(id);
-            const isCenterScan = id === 'scan';
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onNavigate(id)}
-                className={`flex flex-col items-center justify-center min-h-[48px] px-1 transition-colors cursor-pointer ${
-                  isCenterScan
-                    ? ''
-                    : active
-                    ? 'text-indigo-600 dark:text-indigo-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-                }`}
-              >
-                {isCenterScan ? (
-                  <span
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-transform active:scale-95 ${
-                      active
-                        ? 'bg-teal-600 text-white shadow-sm'
-                        : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm'
-                    }`}
-                  >
-                    <Icon className="w-5 h-5" />
-                  </span>
-                ) : (
-                  <>
-                    <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
-                    <span className="text-[11px] font-medium mt-1 truncate max-w-full leading-none">
-                      {label}
-                    </span>
-                  </>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+        <footer
+          className={`py-5 px-6 text-center text-xs border-t ${
+            isDark
+              ? 'border-white/10 text-slate-400'
+              : 'border-slate-200 text-slate-500'
+          }`}
+        >
+          © 2026 IIKDS | Intelligent Image Knowledge Discovery System
+        </footer>
+      </div>
     </div>
   );
 }
