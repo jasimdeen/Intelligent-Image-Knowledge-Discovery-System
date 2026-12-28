@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import fs from 'fs';
@@ -9,6 +9,10 @@ import { z } from 'zod';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load .env from the project directory regardless of current working directory
+const envPath = path.resolve(__dirname, '.env');
+dotenv.config({ path: envPath });
+
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 
@@ -16,7 +20,11 @@ app.use(express.json({ limit: '10mb' }));
 
 // Shared Gemini client initialized lazily so startup never crashes without key
 function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY;
+  let apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    dotenv.config({ path: envPath, override: true });
+    apiKey = process.env.GEMINI_API_KEY?.trim();
+  }
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
