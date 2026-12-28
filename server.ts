@@ -186,7 +186,7 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
   if (!ai) {
     res.status(503).json({
       code: 'API_KEY_MISSING',
-      error: 'AI service key is not configured yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+      error: 'AI service key is not configured yet. Please add GEMINI_API_KEY to your .env file (or Settings > Secrets in AI Studio) and restart the server.',
     });
     return;
   }
@@ -365,7 +365,7 @@ app.post('/api/challenge/verify', async (req: Request, res: Response) => {
   if (!ai) {
     res.status(503).json({
       code: 'API_KEY_MISSING',
-      error: 'AI service key is not configured yet. Please set GEMINI_API_KEY in Settings > Secrets.',
+      error: 'AI service key is not configured yet. Please add GEMINI_API_KEY to your .env file (or Settings > Secrets in AI Studio) and restart the server.',
     });
     return;
   }
