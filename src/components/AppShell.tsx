@@ -14,11 +14,14 @@ import {
   LogOut,
 } from 'lucide-react';
 import type { Language, Screen, Theme } from '../types';
+import { LANGUAGE_NAMES } from '../lib/i18n';
+import { EXTRA_UI } from '../lib/i18nExtra';
 
 interface AppShellProps {
   activeScreen: Screen;
   onNavigate: (screen: Screen) => void;
   language: Language;
+  onLanguageChange?: (lang: Language) => void;
   theme: Theme;
   profileName?: string;
   onToggleTheme: () => void;
@@ -29,6 +32,8 @@ interface AppShellProps {
 export function AppShell({
   activeScreen,
   onNavigate,
+  language,
+  onLanguageChange,
   theme,
   profileName,
   onToggleTheme,
@@ -36,6 +41,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const x = EXTRA_UI[language];
 
   const navItems: Array<{
     id: string;
@@ -44,55 +50,13 @@ export function AppShell({
     Icon: typeof LayoutDashboard;
     matchScreens: Screen[];
   }> = [
-    {
-      id: 'dashboard',
-      screen: 'dashboard',
-      label: 'Dashboard',
-      Icon: LayoutDashboard,
-      matchScreens: ['dashboard'],
-    },
-    {
-      id: 'upload',
-      screen: 'scan',
-      label: 'Image Upload',
-      Icon: Upload,
-      matchScreens: ['scan'],
-    },
-    {
-      id: 'modules',
-      screen: 'challenge',
-      label: 'Learning Modules',
-      Icon: BookOpen,
-      matchScreens: ['challenge'],
-    },
-    {
-      id: 'history',
-      screen: 'history',
-      label: 'Recognition History',
-      Icon: History,
-      matchScreens: ['history'],
-    },
-    {
-      id: 'profile',
-      screen: 'settings',
-      label: 'My Profile',
-      Icon: User,
-      matchScreens: ['settings'],
-    },
-    {
-      id: 'interactive',
-      screen: 'progress',
-      label: 'Interactive Learning',
-      Icon: Sparkles,
-      matchScreens: ['progress'],
-    },
-    {
-      id: 'ai',
-      screen: 'result',
-      label: 'AI Recognition',
-      Icon: Brain,
-      matchScreens: ['result'],
-    },
+    { id: 'dashboard', screen: 'dashboard', label: x.sideDashboard, Icon: LayoutDashboard, matchScreens: ['dashboard'] },
+    { id: 'upload', screen: 'scan', label: x.sideUpload, Icon: Upload, matchScreens: ['scan'] },
+    { id: 'modules', screen: 'challenge', label: x.sideModules, Icon: BookOpen, matchScreens: ['challenge'] },
+    { id: 'history', screen: 'history', label: x.sideHistory, Icon: History, matchScreens: ['history'] },
+    { id: 'profile', screen: 'settings', label: x.sideProfile, Icon: User, matchScreens: ['settings'] },
+    { id: 'interactive', screen: 'progress', label: x.sideInteractive, Icon: Sparkles, matchScreens: ['progress'] },
+    { id: 'ai', screen: 'result', label: x.sideAI, Icon: Brain, matchScreens: ['result'] },
   ];
 
   const handleNav = (screen: Screen) => {
@@ -104,31 +68,21 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      {/* Brand header */}
       <button
         type="button"
         onClick={() => handleNav('dashboard')}
         className="flex items-center gap-3 px-4 py-5 text-left cursor-pointer"
       >
         <div className="leading-tight">
-          <div
-            className={`font-display font-extrabold text-xl tracking-tight ${
-              isDark ? 'text-white' : 'text-slate-900'
-            }`}
-          >
+          <div className={`font-display font-extrabold text-xl tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
             IIKDS
           </div>
-          <div
-            className={`text-[11px] font-medium ${
-              isDark ? 'text-slate-400' : 'text-slate-500'
-            }`}
-          >
-            Knowledge Discovery
+          <div className={`text-[11px] font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            {x.brandSub}
           </div>
         </div>
       </button>
 
-      {/* Navigation links */}
       <nav className="flex-1 px-3 py-2 space-y-1.5 overflow-y-auto" aria-label="Sidebar navigation">
         {navItems.map(({ id, screen, label, Icon, matchScreens }) => {
           const active = matchScreens.includes(activeScreen);
@@ -152,12 +106,29 @@ export function AppShell({
         })}
       </nav>
 
-      {/* Bottom controls */}
-      <div
-        className={`p-3 border-t space-y-1.5 ${
-          isDark ? 'border-white/10' : 'border-slate-200'
-        }`}
-      >
+      {/* Bottom controls including live language switcher */}
+      <div className={`p-3 border-t space-y-2 ${isDark ? 'border-white/10' : 'border-slate-200'}`}>
+        {onLanguageChange && (
+          <div className={`grid grid-cols-3 gap-1 p-1 rounded-xl ${isDark ? 'bg-white/8' : 'bg-slate-100'}`}>
+            {(['en', 'ta', 'hi'] as Language[]).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => onLanguageChange(lang)}
+                className={`py-1.5 rounded-lg text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  language === lang
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : isDark
+                    ? 'text-slate-300 hover:text-white'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {lang === 'en' ? 'EN' : LANGUAGE_NAMES[lang]}
+              </button>
+            ))}
+          </div>
+        )}
+
         <button
           type="button"
           onClick={onToggleTheme}
@@ -168,7 +139,7 @@ export function AppShell({
           }`}
         >
           {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          <span>{isDark ? 'Light Mode' : 'Dark Mode'}</span>
+          <span>{isDark ? x.lightModeLabel : x.darkModeLabel}</span>
         </button>
 
         {onSignOut && (
@@ -182,7 +153,7 @@ export function AppShell({
             }`}
           >
             <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
+            <span>{x.signOutLabel}</span>
           </button>
         )}
       </div>
@@ -190,38 +161,19 @@ export function AppShell({
   );
 
   return (
-    <div
-      className={`min-h-screen flex ${
-        isDark
-          ? 'iikds-cosmic-bg text-slate-100'
-          : 'bg-slate-50 text-slate-900'
-      }`}
-    >
-      {/* Desktop left sidebar */}
+    <div className={`min-h-screen flex ${isDark ? 'iikds-cosmic-bg text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
       <aside
-        className={`hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r ${
-          isDark
-            ? 'bg-[#090f26]/90 border-white/10 backdrop-blur-xl'
-            : 'bg-white border-slate-200'
+        className={`hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 z-30 border-r ${
+          isDark ? 'bg-[#090f26]/90 border-white/10 backdrop-blur-xl' : 'bg-white border-slate-200'
         }`}
       >
         {sidebarContent}
       </aside>
 
-      {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside
-            className={`relative z-10 w-64 max-w-[82vw] h-full border-r ${
-              isDark
-                ? 'bg-[#090f26] border-white/10'
-                : 'bg-white border-slate-200'
-            }`}
-          >
+          <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside className={`relative z-10 w-64 max-w-[82vw] h-full border-r ${isDark ? 'bg-[#090f26] border-white/10' : 'bg-white border-slate-200'}`}>
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -235,14 +187,10 @@ export function AppShell({
         </div>
       )}
 
-      {/* Main area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-60">
-        {/* Mobile top bar */}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
         <header
           className={`lg:hidden sticky top-0 z-20 h-14 px-4 flex items-center justify-between border-b backdrop-blur-md ${
-            isDark
-              ? 'bg-[#090f26]/85 border-white/10'
-              : 'bg-white/90 border-slate-200'
+            isDark ? 'bg-[#090f26]/85 border-white/10' : 'bg-white/90 border-slate-200'
           }`}
         >
           <div className="flex items-center gap-2.5">
@@ -278,14 +226,8 @@ export function AppShell({
           {children}
         </main>
 
-        <footer
-          className={`py-5 px-6 text-center text-xs border-t ${
-            isDark
-              ? 'border-white/10 text-slate-400'
-              : 'border-slate-200 text-slate-500'
-          }`}
-        >
-          © 2026 IIKDS | Intelligent Image Knowledge Discovery System
+        <footer className={`py-5 px-6 text-center text-xs border-t ${isDark ? 'border-white/10 text-slate-400' : 'border-slate-200 text-slate-500'}`}>
+          {x.footer}
         </footer>
       </div>
     </div>

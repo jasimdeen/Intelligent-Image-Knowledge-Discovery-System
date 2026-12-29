@@ -115,6 +115,21 @@ const ANALYZE_URL = FUNCTIONS_BASE_URL ? `${FUNCTIONS_BASE_URL}/analyze` : '/api
 const CHALLENGE_VERIFY_URL = FUNCTIONS_BASE_URL
   ? `${FUNCTIONS_BASE_URL}/challenge-verify`
   : '/api/challenge/verify';
+const TRANSLATE_URL = FUNCTIONS_BASE_URL
+  ? `${FUNCTIONS_BASE_URL}/translate-result`
+  : '/api/translate';
+
+export async function translateAnalysisResult(params: {
+  targetLanguage: Language;
+  result: AnalysisResult;
+}): Promise<AnalysisResult> {
+  const raw = await postJsonWithTimeout<unknown>(TRANSLATE_URL, params, 90000);
+  const parsed = AnalysisClientSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError('Could not validate the translated content.', 'VALIDATION_ERROR');
+  }
+  return parsed.data;
+}
 
 export async function analyzeImage(params: {
   imageBase64: string;

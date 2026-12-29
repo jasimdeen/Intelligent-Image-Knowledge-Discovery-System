@@ -1,12 +1,23 @@
 import { useEffect, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
 import type { AppPreferences, AppState, ChallengeCompletion, ScanRecord, Screen } from './types';
 import {
   computeUpdatedStateForChallenge,
   computeUpdatedStateForScan,
-  loadAppState,
-  resetAppState,
+  DEFAULT_STATE,
   saveAppState,
 } from './lib/storage';
+import { supabase } from './lib/supabase';
+import {
+  clearScansFromDb,
+  deleteScanFromDb,
+  loadUserAppState,
+  syncProfileToDb,
+  updateScanQuizInDb,
+  updateScanSavedInDb,
+  upsertChallengeToDb,
+  upsertScanToDb,
+} from './lib/db';
 import { analyzeImage, ApiError } from './lib/api';
 import type { ResizedImageResult } from './lib/imageUtils';
 import { SplashScreen } from './components/SplashScreen';
@@ -19,6 +30,7 @@ import { ChallengeScreen } from './components/ChallengeScreen';
 import { HistoryScreen } from './components/HistoryScreen';
 import { ProgressScreen } from './components/ProgressScreen';
 import { SettingsScreen } from './components/SettingsScreen';
+import { Loader2 } from 'lucide-react';
 
 const PROTECTED_SCREENS = new Set<Screen>([
   'dashboard',
@@ -60,10 +72,11 @@ function buildHashRoute(screen: Screen, recordId: string | null): string {
 }
 
 export default function App() {
-  const [state, setState] = useState<AppState>(() => loadAppState());
-  const [initialRoute] = useState(() => parseHashRoute(loadAppState().profile.loggedIn));
-  const [screen, setScreen] = useState<Screen>(initialRoute.screen);
-  const [activeRecordId, setActiveRecordId] = useState<string | null>(initialRoute.recordId);
+  const [authReady, setAuthReady] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [state, setState] = useState<AppState>(DEFAULT_STATE);
+  const [screen, setScreen] = useState<Screen>('splash');
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
   const [loginMode, setLoginMode] = useState<'login' | 'register'>(() =>
     window.location.hash.includes('register') ? 'register' : 'login'
   );
@@ -71,23 +84,60 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
-  // Persist state to localStorage
+  // Hydrate Supabase Auth session on mount and subscribe to changes
   useEffect(() => {
-    saveAppState(state);
-  }, [state]);
+    let cancelled = false;
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (cancelled) return;
+      if (session?.user) {
+        setAuthUser(session.user);
+        const loaded = await loadUserAppState(session.user);
+        if (cancelled) return;
+        setState(loaded);
+        const route = parseHashRoute(true);
+        setScreen(route.screen === 'splash' || route.screen === 'login' ? 'dashboard' : route.screen);
+        setActiveRecordId(route.recordId);
+      } else {
+        setAuthUser(null);
+        const route = parseHashRoute(false);
+        setScreen(route.screen);
+      }
+      setAuthReady(true);
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        setAuthUser(null);
+        setState(DEFAULT_STATE);
+        setActiveRecordId(null);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Keep local cache updated for fast UI
+  useEffect(() => {
+    if (authReady) saveAppState(state);
+  }, [state, authReady]);
 
   // Keep URL hash synced with current screen so refresh stays on the same page
   useEffect(() => {
+    if (!authReady) return;
     const nextHash = buildHashRoute(screen, activeRecordId);
     if (window.location.hash !== nextHash) {
       window.history.replaceState(null, '', nextHash);
     }
-  }, [screen, activeRecordId]);
+  }, [screen, activeRecordId, authReady]);
 
   // Handle browser back/forward buttons
   useEffect(() => {
     const onHashChange = () => {
-      const parsed = parseHashRoute(state.profile.loggedIn);
+      const parsed = parseHashRoute(Boolean(authUser));
       setScreen(parsed.screen);
       if (parsed.recordId) {
         setActiveRecordId(parsed.recordId);
@@ -95,7 +145,7 @@ export default function App() {
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, [state.profile.loggedIn]);
+  }, [authUser]);
 
   // Sync Tailwind dark mode class & document lang for Tamil/Hindi font switching
   useEffect(() => {
@@ -109,33 +159,43 @@ export default function App() {
   }, [state.preferences.theme, state.preferences.language]);
 
   const updatePreferences = (patch: Partial<AppPreferences>) => {
-    setState((prev) => ({
-      ...prev,
-      preferences: { ...prev.preferences, ...patch },
-    }));
+    setState((prev) => {
+      const next: AppState = {
+        ...prev,
+        preferences: { ...prev.preferences, ...patch },
+      };
+      if (authUser) {
+        void syncProfileToDb(authUser.id, next);
+      }
+      return next;
+    });
   };
 
-  const handleLoginComplete = (profile: { name: string; email: string; course: string }) => {
-    setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        name: profile.name,
-        email: profile.email,
-        course: profile.course,
-        loggedIn: true,
+  const handleAuthSuccess = async (
+    user: User,
+    profileMeta?: { name: string; course: string }
+  ) => {
+    setAuthUser(user);
+    const loaded = await loadUserAppState(user, profileMeta);
+    const merged: AppState = {
+      ...loaded,
+      preferences: {
+        ...loaded.preferences,
+        level: state.preferences.level,
+        language: state.preferences.language,
       },
-    }));
+    };
+    setState(merged);
+    void syncProfileToDb(user.id, merged);
     setScreen('dashboard');
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setAuthUser(null);
     setState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        loggedIn: false,
-      },
+      ...DEFAULT_STATE,
+      preferences: prev.preferences,
     }));
     setActiveRecordId(null);
     setScanError(null);
@@ -172,7 +232,14 @@ export default function App() {
         saved: existing?.saved ?? false,
       };
 
-      setState((prev) => computeUpdatedStateForScan(prev, record));
+      setState((prev) => {
+        const next = computeUpdatedStateForScan(prev, record);
+        if (authUser) {
+          void upsertScanToDb(authUser.id, record);
+          void syncProfileToDb(authUser.id, next);
+        }
+        return next;
+      });
       setActiveRecordId(record.id);
       setScreen('result');
     } catch (err) {
@@ -190,12 +257,19 @@ export default function App() {
   };
 
   const handleToggleSave = (id: string) => {
-    setState((prev) => ({
-      ...prev,
-      history: prev.history.map((h) =>
-        h.id === id ? { ...h, saved: !h.saved } : h
-      ),
-    }));
+    setState((prev) => {
+      const target = prev.history.find((h) => h.id === id);
+      const nextSaved = !target?.saved;
+      if (authUser) {
+        void updateScanSavedInDb(authUser.id, id, nextSaved);
+      }
+      return {
+        ...prev,
+        history: prev.history.map((h) =>
+          h.id === id ? { ...h, saved: nextSaved } : h
+        ),
+      };
+    });
   };
 
   const handleDeleteRecord = (id: string) => {
@@ -203,27 +277,52 @@ export default function App() {
       ...prev,
       history: prev.history.filter((h) => h.id !== id),
     }));
+    if (authUser) {
+      void deleteScanFromDb(authUser.id, id);
+    }
     if (activeRecordId === id) {
       setActiveRecordId(null);
       setScreen('history');
     }
   };
 
+  const handleClearAllScans = () => {
+    setState((prev) => ({ ...prev, history: [] }));
+    setActiveRecordId(null);
+    if (authUser) {
+      void clearScansFromDb(authUser.id);
+    }
+  };
+
   const handleQuizComplete = (recordId: string, score: number, total: number) => {
-    setState((prev) => ({
-      ...prev,
-      history: prev.history.map((h) =>
-        h.id === recordId ? { ...h, quizScore: score, quizTotal: total } : h
-      ),
-      quizAttempts: prev.quizAttempts + 1,
-      totalQuizCorrect: prev.totalQuizCorrect + score,
-      totalQuizQuestions: prev.totalQuizQuestions + total,
-      totalPoints: prev.totalPoints + score * 10,
-    }));
+    setState((prev) => {
+      const next: AppState = {
+        ...prev,
+        history: prev.history.map((h) =>
+          h.id === recordId ? { ...h, quizScore: score, quizTotal: total } : h
+        ),
+        quizAttempts: prev.quizAttempts + 1,
+        totalQuizCorrect: prev.totalQuizCorrect + score,
+        totalQuizQuestions: prev.totalQuizQuestions + total,
+        totalPoints: prev.totalPoints + score * 10,
+      };
+      if (authUser) {
+        void updateScanQuizInDb(authUser.id, recordId, score, total);
+        void syncProfileToDb(authUser.id, next);
+      }
+      return next;
+    });
   };
 
   const handleChallengeVerified = (completion: ChallengeCompletion) => {
-    setState((prev) => computeUpdatedStateForChallenge(prev, completion));
+    setState((prev) => {
+      const next = computeUpdatedStateForChallenge(prev, completion);
+      if (authUser) {
+        void upsertChallengeToDb(authUser.id, completion);
+        void syncProfileToDb(authUser.id, next);
+      }
+      return next;
+    });
   };
 
   const handleOpenScan = (id: string) => {
@@ -231,16 +330,22 @@ export default function App() {
     setScreen('result');
   };
 
-  const handleResetAll = () => {
-    const fresh = resetAppState();
-    setState(fresh);
-    setActiveRecordId(null);
-    setLastImage(null);
-    setScanError(null);
-    setScreen('splash');
+  const handleResetAll = async () => {
+    if (authUser) {
+      await clearScansFromDb(authUser.id);
+    }
+    await handleSignOut();
   };
 
-  if (screen === 'splash') {
+  if (!authReady) {
+    return (
+      <div className="min-h-screen iikds-cosmic-bg flex items-center justify-center text-white">
+        <Loader2 className="w-8 h-8 animate-spin text-indigo-400" />
+      </div>
+    );
+  }
+
+  if (screen === 'splash' || !authUser && screen !== 'login') {
     return (
       <SplashScreen
         language={state.preferences.language}
@@ -257,11 +362,9 @@ export default function App() {
     );
   }
 
-  if (screen === 'login') {
+  if (screen === 'login' || !authUser) {
     return (
       <DemoLoginScreen
-        initialName={state.profile.name}
-        initialEmail={state.profile.email}
         initialCourse={state.profile.course}
         initialMode={loginMode}
         level={state.preferences.level}
@@ -269,7 +372,7 @@ export default function App() {
         onLevelChange={(level) => updatePreferences({ level })}
         onLanguageChange={(language) => updatePreferences({ language })}
         onBack={() => setScreen('splash')}
-        onComplete={handleLoginComplete}
+        onAuthSuccess={handleAuthSuccess}
       />
     );
   }
@@ -286,6 +389,7 @@ export default function App() {
         setScreen(next);
       }}
       language={state.preferences.language}
+      onLanguageChange={(language) => updatePreferences({ language })}
       theme={state.preferences.theme}
       profileName={state.profile.name}
       onToggleTheme={() =>
@@ -364,10 +468,7 @@ export default function App() {
           onOpenScan={handleOpenScan}
           onToggleSave={handleToggleSave}
           onDelete={handleDeleteRecord}
-          onClearAll={() => {
-            setState((prev) => ({ ...prev, history: [] }));
-            setActiveRecordId(null);
-          }}
+          onClearAll={handleClearAllScans}
           onGoScan={() => setScreen('scan')}
         />
       )}

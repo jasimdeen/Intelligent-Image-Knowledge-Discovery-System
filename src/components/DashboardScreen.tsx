@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { AppState, Screen } from '../types';
 import { SUBJECT_META } from '../lib/i18n';
+import { EXTRA_UI } from '../lib/i18nExtra';
 import { resizeImageFile, type ResizedImageResult } from '../lib/imageUtils';
 
 interface DashboardScreenProps {
@@ -44,6 +45,7 @@ export function DashboardScreen({
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const lang = state.preferences.language;
+  const x = EXTRA_UI[lang];
   const userName = (state.profile.name || 'EXPLORER').toUpperCase();
   const userInitial = userName.charAt(0) || 'E';
   const userEmail = state.profile.email || 'student@iikds.edu';
@@ -89,30 +91,10 @@ export function DashboardScreen({
   const ringOffset = ringCircumference - (quizAvgNum / 100) * ringCircumference;
 
   const achievements = [
-    {
-      title: 'Image Explorer',
-      desc: 'Start analyzing images',
-      unlocked: imagesCount >= 1,
-      Icon: ImageIcon,
-    },
-    {
-      title: 'Knowledge Seeker',
-      desc: 'Discover new objects',
-      unlocked: objectsDetected >= 3,
-      Icon: Search,
-    },
-    {
-      title: 'Learning Star',
-      desc: 'Save learning lessons',
-      unlocked: savedLessons >= 1,
-      Icon: Star,
-    },
-    {
-      title: 'Quiz Champion',
-      desc: 'Complete interactive quizzes',
-      unlocked: quizAttempts >= 1,
-      Icon: Trophy,
-    },
+    { title: x.achExplorer, desc: x.achExplorerDesc, unlocked: imagesCount >= 1, Icon: ImageIcon },
+    { title: x.achSeeker, desc: x.achSeekerDesc, unlocked: objectsDetected >= 3, Icon: Search },
+    { title: x.achStar, desc: x.achStarDesc, unlocked: savedLessons >= 1, Icon: Star },
+    { title: x.achChampion, desc: x.achChampionDesc, unlocked: quizAttempts >= 1, Icon: Trophy },
   ];
 
   const isDark = state.preferences.theme === 'dark';
@@ -124,7 +106,6 @@ export function DashboardScreen({
 
   return (
     <div className="space-y-8 animate-fade-slide">
-      {/* Top Welcome Banner */}
       <section className="iikds-welcome-banner rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 text-white relative overflow-hidden">
         <div
           className="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-white/10 blur-2xl pointer-events-none"
@@ -132,10 +113,10 @@ export function DashboardScreen({
         />
         <div className="relative z-10">
           <h1 className="font-display font-extrabold text-2xl sm:text-4xl tracking-tight">
-            Welcome, {userName}! <span aria-hidden="true">👋</span>
+            {x.welcomePrefix}, {userName}! <span aria-hidden="true">👋</span>
           </h1>
           <p className="text-sm sm:text-base text-purple-100 mt-1.5">
-            Discover knowledge through intelligent image learning.
+            {x.welcomeSub}
           </p>
         </div>
 
@@ -153,48 +134,23 @@ export function DashboardScreen({
         </button>
       </section>
 
-      {/* Quick Access */}
       <section>
         <div className="mb-4">
           <h2 className={`font-display font-bold text-xl flex items-center gap-2 ${headingCls}`}>
             <Rocket className="w-5 h-5 text-amber-400" />
-            <span>Quick Access</span>
+            <span>{x.quickAccess}</span>
           </h2>
           <p className={`text-xs sm:text-sm mt-0.5 ${mutedCls}`}>
-            Continue your intelligent learning journey.
+            {x.quickAccessSub}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
-            {
-              title: 'Upload Image',
-              desc: 'Discover knowledge from any image.',
-              gradient: 'from-blue-600 via-blue-500 to-cyan-500',
-              Icon: Upload,
-              screen: 'scan' as Screen,
-            },
-            {
-              title: 'Start Learning',
-              desc: 'Explore different subjects and concepts.',
-              gradient: 'from-emerald-600 via-teal-500 to-cyan-500',
-              Icon: BookOpen,
-              screen: 'challenge' as Screen,
-            },
-            {
-              title: 'Interactive Learning',
-              desc: 'Learn through quizzes and activities.',
-              gradient: 'from-indigo-600 via-purple-600 to-violet-500',
-              Icon: Sparkles,
-              screen: 'progress' as Screen,
-            },
-            {
-              title: 'AI Recognition',
-              desc: 'Discover objects using artificial intelligence.',
-              gradient: 'from-fuchsia-600 via-pink-500 to-rose-500',
-              Icon: Brain,
-              screen: 'scan' as Screen,
-            },
+            { title: x.qaUploadTitle, desc: x.qaUploadDesc, gradient: 'from-blue-600 via-blue-500 to-cyan-500', Icon: Upload, screen: 'scan' as Screen },
+            { title: x.qaLearnTitle, desc: x.qaLearnDesc, gradient: 'from-emerald-600 via-teal-500 to-cyan-500', Icon: BookOpen, screen: 'challenge' as Screen },
+            { title: x.qaInteractiveTitle, desc: x.qaInteractiveDesc, gradient: 'from-indigo-600 via-purple-600 to-violet-500', Icon: Sparkles, screen: 'progress' as Screen },
+            { title: x.qaAITitle, desc: x.qaAIDesc, gradient: 'from-fuchsia-600 via-pink-500 to-rose-500', Icon: Brain, screen: 'scan' as Screen },
           ].map(({ title, desc, gradient, Icon, screen }) => (
             <button
               key={title}
@@ -210,7 +166,7 @@ export function DashboardScreen({
                 <p className="text-xs text-white/85 leading-relaxed">{desc}</p>
               </div>
               <div className="inline-flex items-center gap-1 text-xs font-semibold mt-4 group-hover:translate-x-0.5 transition-transform">
-                <span>Explore</span>
+                <span>{x.exploreCta}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </div>
             </button>
@@ -218,16 +174,15 @@ export function DashboardScreen({
         </div>
       </section>
 
-      {/* 7-card Stats Grid */}
       <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         {[
-          { label: 'Images Uploaded', value: String(imagesCount), Icon: ImageIcon, iconBg: 'bg-blue-500/20 text-blue-400' },
-          { label: 'Objects Detected', value: String(objectsDetected), Icon: Search, iconBg: 'bg-emerald-500/20 text-emerald-400' },
-          { label: 'Recent Activities', value: String(recent.length), Icon: Activity, iconBg: 'bg-fuchsia-500/20 text-fuchsia-400' },
-          { label: 'Learning Points', value: String(state.totalPoints), Icon: Star, iconBg: 'bg-amber-500/20 text-amber-400' },
-          { label: 'Quiz Attempts', value: String(quizAttempts), Icon: HelpCircle, iconBg: 'bg-purple-500/20 text-purple-400' },
-          { label: 'Average Quiz Score', value: `${quizAvgNum}%`, Icon: Award, iconBg: 'bg-cyan-500/20 text-cyan-400' },
-          { label: 'Saved Lessons', value: String(savedLessons), Icon: Bookmark, iconBg: 'bg-rose-500/20 text-rose-400' },
+          { label: x.statImagesUploaded, value: String(imagesCount), Icon: ImageIcon, iconBg: 'bg-blue-500/20 text-blue-400' },
+          { label: x.statObjectsDetected, value: String(objectsDetected), Icon: Search, iconBg: 'bg-emerald-500/20 text-emerald-400' },
+          { label: x.statRecentActivities, value: String(recent.length), Icon: Activity, iconBg: 'bg-fuchsia-500/20 text-fuchsia-400' },
+          { label: x.statLearningPoints, value: String(state.totalPoints), Icon: Star, iconBg: 'bg-amber-500/20 text-amber-400' },
+          { label: x.statQuizAttempts, value: String(quizAttempts), Icon: HelpCircle, iconBg: 'bg-purple-500/20 text-purple-400' },
+          { label: x.statAvgQuizScore, value: `${quizAvgNum}%`, Icon: Award, iconBg: 'bg-cyan-500/20 text-cyan-400' },
+          { label: x.statSavedLessons, value: String(savedLessons), Icon: Bookmark, iconBg: 'bg-rose-500/20 text-rose-400' },
         ].map(({ label, value, Icon, iconBg }) => (
           <div key={label} className={`${cardCls} p-5 transition-all`}>
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center mb-3 ${iconBg}`}>
@@ -241,31 +196,25 @@ export function DashboardScreen({
         ))}
       </section>
 
-      {/* My Learning Progress */}
       <section className={`${cardCls} p-6`}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <div>
             <h2 className={`font-display font-bold text-lg flex items-center gap-2 ${headingCls}`}>
               <BarChart3 className="w-5 h-5 text-cyan-400" />
-              <span>My Learning Progress</span>
+              <span>{x.myLearningProgress}</span>
             </h2>
-            <p className={`text-xs mt-0.5 ${mutedCls}`}>
-              Track your learning performance.
-            </p>
+            <p className={`text-xs mt-0.5 ${mutedCls}`}>{x.trackPerformance}</p>
           </div>
           <span
             className={`text-xs font-medium px-3 py-1 rounded-full ${
-              isDark
-                ? 'bg-white/10 text-blue-200 border border-white/10'
-                : 'bg-blue-50 text-blue-700'
+              isDark ? 'bg-white/10 text-blue-200 border border-white/10' : 'bg-blue-50 text-blue-700'
             }`}
           >
-            Academic Overview
+            {x.academicOverview}
           </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          {/* Circular Avg Quiz Score ring */}
           <div className="md:col-span-4 flex flex-col items-center justify-center">
             <div className="relative w-28 h-28">
               <svg className="w-full h-full -rotate-90" viewBox="0 0 100 100">
@@ -299,91 +248,59 @@ export function DashboardScreen({
                 <span className={`font-display font-extrabold text-xl ${headingCls}`}>
                   {quizAvgNum}%
                 </span>
-                <span className={`text-[9px] uppercase tracking-wider ${mutedCls}`}>
-                  Avg Quiz Score
+                <span className={`text-[9px] text-center leading-tight px-2 ${mutedCls}`}>
+                  {x.avgQuizRing}
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Horizontal progress bars */}
           <div className="md:col-span-8 space-y-4">
-            <div
-              className={`rounded-xl p-3.5 ${
-                isDark ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium mb-2">
-                <span>Images Analyzed</span>
-                <span className="font-mono-math">{imagesCount}</span>
+            {[
+              { label: x.imagesAnalyzed, val: imagesCount, pct: Math.min(100, imagesCount * 10), grad: 'from-blue-500 to-cyan-400' },
+              { label: x.lessonsSaved, val: savedLessons, pct: Math.min(100, savedLessons * 20), grad: 'from-purple-500 to-fuchsia-400' },
+              { label: x.quizzesCompleted, val: quizAttempts, pct: Math.min(100, quizAttempts * 25), grad: 'from-emerald-500 to-teal-400' },
+            ].map((bar) => (
+              <div
+                key={bar.label}
+                className={`rounded-xl p-3.5 ${
+                  isDark ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-200'
+                }`}
+              >
+                <div className="flex items-center justify-between text-xs font-medium mb-2">
+                  <span>{bar.label}</span>
+                  <span className="font-mono-math">{bar.val}</span>
+                </div>
+                <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
+                  <div className={`h-full rounded-full bg-gradient-to-r ${bar.grad}`} style={{ width: `${bar.pct}%` }} />
+                </div>
               </div>
-              <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400"
-                  style={{ width: `${Math.min(100, imagesCount * 10)}%` }}
-                />
-              </div>
-            </div>
-
-            <div
-              className={`rounded-xl p-3.5 ${
-                isDark ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium mb-2">
-                <span>Lessons Saved</span>
-                <span className="font-mono-math">{savedLessons}</span>
-              </div>
-              <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-400"
-                  style={{ width: `${Math.min(100, savedLessons * 20)}%` }}
-                />
-              </div>
-            </div>
-
-            <div
-              className={`rounded-xl p-3.5 ${
-                isDark ? 'bg-white/5 border border-white/10' : 'bg-slate-50 border border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between text-xs font-medium mb-2">
-                <span>Quizzes Completed</span>
-                <span className="font-mono-math">{quizAttempts}</span>
-              </div>
-              <div className={`h-2 rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'}`}>
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
-                  style={{ width: `${Math.min(100, quizAttempts * 25)}%` }}
-                />
-              </div>
-            </div>
+            ))}
 
             <p className="text-center text-xs text-blue-300 font-medium pt-1">
-              Keep exploring and keep learning!
+              {x.keepExploring}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Student Profile */}
       <section className={`${cardCls} p-6`}>
         <h2 className={`font-display font-bold text-lg flex items-center gap-2 mb-4 ${headingCls}`}>
           <User className="w-5 h-5 text-indigo-400" />
-          <span>Student Profile</span>
+          <span>{x.studentProfile}</span>
         </h2>
 
         <div className="space-y-1.5 text-sm mb-5">
           <p>
-            <span className="font-semibold">Name:</span>{' '}
+            <span className="font-semibold">{x.nameField}:</span>{' '}
             <span className={mutedCls}>{userName}</span>
           </p>
           <p>
-            <span className="font-semibold">Email:</span>{' '}
+            <span className="font-semibold">{x.emailField}:</span>{' '}
             <span className={mutedCls}>{userEmail}</span>
           </p>
           <p>
-            <span className="font-semibold">Course:</span>{' '}
+            <span className="font-semibold">{x.courseField}:</span>{' '}
             <span className={mutedCls}>{userCourse}</span>
           </p>
         </div>
@@ -394,27 +311,22 @@ export function DashboardScreen({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white text-xs font-semibold shadow-md cursor-pointer"
         >
           <Edit3 className="w-3.5 h-3.5" />
-          <span>Edit Profile →</span>
+          <span>{x.editProfile} →</span>
         </button>
       </section>
 
-      {/* Discover Knowledge from Images (Inline Upload Box) */}
       <section className={`${cardCls} p-6`}>
         <div className="mb-5">
           <h2 className={`font-display font-bold text-lg flex items-center gap-2 ${headingCls}`}>
             <Camera className="w-5 h-5 text-purple-400" />
-            <span>Discover Knowledge from Images</span>
+            <span>{x.discoverTitle}</span>
           </h2>
-          <p className={`text-xs mt-0.5 ${mutedCls}`}>
-            Upload an image and explore the knowledge behind it.
-          </p>
+          <p className={`text-xs mt-0.5 ${mutedCls}`}>{x.discoverSub}</p>
         </div>
 
         <div
           className={`rounded-2xl border border-dashed p-8 text-center flex flex-col items-center justify-center ${
-            isDark
-              ? 'border-indigo-400/35 bg-[#0a1230]/60'
-              : 'border-indigo-300 bg-indigo-50/40'
+            isDark ? 'border-indigo-400/35 bg-[#0a1230]/60' : 'border-indigo-300 bg-indigo-50/40'
           }`}
         >
           {selectedFile ? (
@@ -433,15 +345,13 @@ export function DashboardScreen({
           )}
 
           <h3 className={`font-display font-bold text-base mb-1 ${headingCls}`}>
-            Upload Your Image
+            {x.uploadYourImage}
           </h3>
           <p className={`text-xs mb-5 max-w-sm ${mutedCls}`}>
-            Select an image from your device to begin learning.
+            {x.selectImageSub}
           </p>
 
-          {uploadError && (
-            <p className="text-xs text-rose-400 mb-3">{uploadError}</p>
-          )}
+          {uploadError && <p className="text-xs text-rose-400 mb-3">{uploadError}</p>}
 
           <input
             ref={fileInputRef}
@@ -457,34 +367,33 @@ export function DashboardScreen({
               onClick={() => fileInputRef.current?.click()}
               className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
-              Choose Image
+              {x.chooseImage}
             </button>
             <button
               type="button"
               onClick={handleStartAnalysis}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:opacity-95 text-white text-xs font-semibold transition-all shadow-md cursor-pointer"
             >
-              Start Image Analysis →
+              {x.startAnalysis} →
             </button>
           </div>
         </div>
       </section>
 
-      {/* Explore Learning Modules */}
       <section>
         <h2 className={`font-display font-bold text-lg flex items-center gap-2 mb-4 ${headingCls}`}>
           <BookOpen className="w-5 h-5 text-blue-400" />
-          <span>Explore Learning Modules</span>
+          <span>{x.exploreLearningModules}</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
-            { title: 'Image Upload', desc: 'Upload and preprocess images.', Icon: Upload, screen: 'scan' as Screen, color: 'text-blue-400 bg-blue-500/15' },
-            { title: 'AI Recognition', desc: 'Identify objects using artificial intelligence.', Icon: Brain, screen: 'scan' as Screen, color: 'text-purple-400 bg-purple-500/15' },
-            { title: 'Knowledge Discovery', desc: 'Explore subject-related knowledge.', Icon: BookOpen, screen: 'challenge' as Screen, color: 'text-emerald-400 bg-emerald-500/15' },
-            { title: 'Multilingual Learning', desc: 'Learn in different languages.', Icon: Languages, screen: 'settings' as Screen, color: 'text-cyan-400 bg-cyan-500/15' },
-            { title: 'Interactive Learning', desc: 'Explore quizzes, diagrams and notes.', Icon: Sparkles, screen: 'progress' as Screen, color: 'text-pink-400 bg-pink-500/15' },
-            { title: 'Learning Progress', desc: 'Track your previous activities.', Icon: BarChart3, screen: 'history' as Screen, color: 'text-amber-400 bg-amber-500/15' },
+            { title: x.modUploadTitle, desc: x.modUploadDesc, Icon: Upload, screen: 'scan' as Screen, color: 'text-blue-400 bg-blue-500/15' },
+            { title: x.modAITitle, desc: x.modAIDesc, Icon: Brain, screen: 'scan' as Screen, color: 'text-purple-400 bg-purple-500/15' },
+            { title: x.modDiscoveryTitle, desc: x.modDiscoveryDesc, Icon: BookOpen, screen: 'challenge' as Screen, color: 'text-emerald-400 bg-emerald-500/15' },
+            { title: x.modMultiTitle, desc: x.modMultiDesc, Icon: Languages, screen: 'settings' as Screen, color: 'text-cyan-400 bg-cyan-500/15' },
+            { title: x.modInteractiveTitle, desc: x.modInteractiveDesc, Icon: Sparkles, screen: 'progress' as Screen, color: 'text-pink-400 bg-pink-500/15' },
+            { title: x.modProgressTitle, desc: x.modProgressDesc, Icon: BarChart3, screen: 'history' as Screen, color: 'text-amber-400 bg-amber-500/15' },
           ].map(({ title, desc, Icon, screen, color }) => (
             <button
               key={title}
@@ -504,11 +413,10 @@ export function DashboardScreen({
         </div>
       </section>
 
-      {/* My Learning Achievements */}
       <section>
         <h2 className={`font-display font-bold text-lg flex items-center gap-2 mb-4 ${headingCls}`}>
           <Trophy className="w-5 h-5 text-amber-400" />
-          <span>My Learning Achievements</span>
+          <span>{x.myAchievements}</span>
         </h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -537,29 +445,24 @@ export function DashboardScreen({
         </div>
       </section>
 
-      {/* Recent Recognition Activities */}
       <section>
         <div className="mb-4">
           <h2 className={`font-display font-bold text-lg flex items-center gap-2 ${headingCls}`}>
             <Clock className="w-5 h-5 text-blue-400" />
-            <span>Recent Recognition Activities</span>
+            <span>{x.recentActivities}</span>
           </h2>
-          <p className={`text-xs mt-0.5 ${mutedCls}`}>
-            View your latest image analysis results.
-          </p>
+          <p className={`text-xs mt-0.5 ${mutedCls}`}>{x.recentActivitiesSub}</p>
         </div>
 
         {recent.length === 0 ? (
           <div className={`${cardCls} p-8 text-center`}>
-            <p className={`text-sm mb-4 ${mutedCls}`}>
-              No recognition activities yet. Upload your first image to begin!
-            </p>
+            <p className={`text-sm mb-4 ${mutedCls}`}>{x.noActivitiesYet}</p>
             <button
               type="button"
               onClick={() => onNavigate('scan')}
               className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold cursor-pointer"
             >
-              Upload Image
+              {x.qaUploadTitle}
             </button>
           </div>
         ) : (
@@ -589,7 +492,7 @@ export function DashboardScreen({
                         {item.result.objectName || 'Scanned Object'}
                       </h3>
                       <p className={`text-[11px] mt-1 ${mutedCls}`}>
-                        Subjects: {item.result.subjects.length || 1}
+                        {x.subjectsLabel}: {item.result.subjects.length || 1}
                         {item.result.subjects.length > 0
                           ? ` (${item.result.subjects
                               .slice(0, 2)
@@ -598,7 +501,7 @@ export function DashboardScreen({
                           : ''}
                       </p>
                       <p className={`text-[11px] mt-0.5 ${mutedCls}`}>
-                        Date: {new Date(item.timestamp).toLocaleString()}
+                        {x.dateLabel}: {new Date(item.timestamp).toLocaleString()}
                       </p>
                     </div>
                   </div>
@@ -611,7 +514,7 @@ export function DashboardScreen({
               onClick={() => onNavigate('history')}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition-colors cursor-pointer"
             >
-              <span>View All Recognition History</span>
+              <span>{x.viewAllHistory}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </>
