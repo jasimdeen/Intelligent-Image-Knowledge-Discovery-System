@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Language, ScanRecord } from '../types';
 import { CONFIDENCE_LABELS, SUBJECT_META, UI } from '../lib/i18n';
+import { EXTRA_UI } from '../lib/i18nExtra';
 
 interface HistoryScreenProps {
   history: ScanRecord[];
@@ -42,6 +43,7 @@ export function HistoryScreen({
   onGoScan,
 }: HistoryScreenProps) {
   const t = UI[language];
+  const x = EXTRA_UI[language];
   const [filter, setFilter] = useState<'all' | 'saved'>('all');
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -62,19 +64,18 @@ export function HistoryScreen({
 
   return (
     <div className="space-y-6 animate-fade-slide">
-      {/* Header + Progress Summary matching IIKDS Learning Hub video */}
       <section className="rounded-3xl bg-white dark:bg-[#10193a]/80 border border-slate-200 dark:border-white/15 p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
-              Student Activity Centre
+              {x.studentActivityCentre}
             </p>
             <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900 dark:text-white flex items-center gap-2 mt-0.5">
               <BarChart3 className="w-6 h-6 text-indigo-500" />
-              <span>My Learning Progress</span>
+              <span>{x.myLearningProgress}</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Track your image recognition activities, learning progress and quiz achievements.
+              {x.historyHubSub}
             </p>
           </div>
 
@@ -84,25 +85,24 @@ export function HistoryScreen({
             className="no-print inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/20 text-slate-800 dark:text-white text-xs font-semibold transition-colors self-start cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>Download Learning Report (PDF)</span>
+            <span>{x.downloadReport}</span>
           </button>
         </div>
 
-        {/* Summary stats row */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
           {[
-            { label: 'Images Analyzed', value: history.length, Icon: ImageIcon, color: 'text-blue-500' },
-            { label: 'Objects Detected', value: objectsDetected, Icon: Search, color: 'text-emerald-500' },
-            { label: 'Lessons Saved', value: savedCount, Icon: Bookmark, color: 'text-purple-500' },
-            { label: 'Quizzes Attempted', value: quizAttempts, Icon: HelpCircle, color: 'text-pink-500' },
-            { label: 'Average Quiz Score', value: `${avgScore}%`, Icon: Award, color: 'text-amber-500' },
+            { label: x.imagesAnalyzed, value: history.length, Icon: ImageIcon, color: 'text-blue-500' },
+            { label: x.statObjectsDetected, value: objectsDetected, Icon: Search, color: 'text-emerald-500' },
+            { label: x.lessonsSaved, value: savedCount, Icon: Bookmark, color: 'text-purple-500' },
+            { label: x.statQuizAttempts, value: quizAttempts, Icon: HelpCircle, color: 'text-pink-500' },
+            { label: x.statAvgQuizScore, value: `${avgScore}%`, Icon: Award, color: 'text-amber-500' },
           ].map(({ label, value, Icon, color }) => (
             <div
               key={label}
               className="rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-3.5"
             >
               <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
-                <Icon className={`w-3.5 h-3.5 ${color}`} />
+                <Icon className={`w-3.5 h-3.5 ${color} shrink-0`} />
                 <span className="truncate">{label}</span>
               </div>
               <div className="font-display font-extrabold text-2xl font-mono-math text-slate-900 dark:text-white">
@@ -112,10 +112,9 @@ export function HistoryScreen({
           ))}
         </div>
 
-        {/* Overall progress bar */}
         <div className="rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 p-4">
           <div className="flex items-center justify-between text-xs font-semibold mb-2">
-            <span className="text-slate-700 dark:text-slate-200">Overall Learning Progress</span>
+            <span className="text-slate-700 dark:text-slate-200">{x.overallProgress}</span>
             <span className="font-mono-math text-emerald-600 dark:text-emerald-400">
               {overallProgress}%
             </span>
@@ -127,22 +126,19 @@ export function HistoryScreen({
             />
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
-            {overallProgress >= 100
-              ? 'Your learning progress is 100%. Keep learning and practising!'
-              : 'Keep scanning objects and completing quizzes to reach 100%!'}
+            {overallProgress >= 100 ? x.progressDoneMsg : x.progressKeepGoingMsg}
           </p>
         </div>
       </section>
 
-      {/* AI Recognition Activities list */}
       <section className="rounded-3xl bg-white dark:bg-[#10193a]/80 border border-slate-200 dark:border-white/15 p-6 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
           <div>
             <h2 className="font-display font-bold text-xl text-slate-900 dark:text-white">
-              AI Recognition Activities
+              {x.aiActivitiesTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              View your previously analyzed images and detected objects.
+              {x.aiActivitiesSub}
             </p>
           </div>
 
@@ -179,7 +175,7 @@ export function HistoryScreen({
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 text-xs font-semibold cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Clear History</span>
+                <span>{x.clearHistory}</span>
               </button>
             )}
 
@@ -193,14 +189,14 @@ export function HistoryScreen({
                   }}
                   className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Confirm Clear
+                  {x.confirmClear}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
                   className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-medium cursor-pointer"
                 >
-                  Cancel
+                  {x.cancel}
                 </button>
               </div>
             )}
@@ -266,7 +262,7 @@ export function HistoryScreen({
                     {CONFIDENCE_LABELS[item.result.confidence][language]} ·{' '}
                     {new Date(item.timestamp).toLocaleString()}
                     {typeof item.quizScore === 'number' && typeof item.quizTotal === 'number'
-                      ? ` · Quiz ${item.quizScore}/${item.quizTotal}`
+                      ? ` · ${x.quizLabel} ${item.quizScore}/${item.quizTotal}`
                       : ''}
                   </div>
                 </button>

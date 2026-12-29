@@ -286,6 +286,7 @@ export default function App() {
         setScreen(next);
       }}
       language={state.preferences.language}
+      onLanguageChange={(language) => updatePreferences({ language })}
       theme={state.preferences.theme}
       profileName={state.profile.name}
       onToggleTheme={() =>

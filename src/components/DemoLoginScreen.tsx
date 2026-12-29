@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, Compass, BookOpen, GraduationCap } from 'lucide-react';
 import type { Language, Level } from '../types';
-import { LANGUAGE_NAMES } from '../lib/i18n';
+import { LANGUAGE_NAMES, UI } from '../lib/i18n';
+import { EXTRA_UI } from '../lib/i18nExtra';
 
 interface DemoLoginScreenProps {
   initialName: string;
@@ -28,6 +29,8 @@ export function DemoLoginScreen({
   onBack,
   onComplete,
 }: DemoLoginScreenProps) {
+  const t = UI[language];
+  const x = EXTRA_UI[language];
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState(initialName);
   const [email, setEmail] = useState(initialEmail);
@@ -40,9 +43,8 @@ export function DemoLoginScreen({
       name.trim() ||
       (email.includes('@') ? email.split('@')[0].replace(/[._-]+/g, ' ') : '') ||
       'Student';
-    const formattedName = derivedName.toUpperCase();
     onComplete({
-      name: formattedName,
+      name: derivedName.toUpperCase(),
       email: email.trim() || 'student@iikds.edu',
       course: course.trim() || 'BCA',
     });
@@ -51,18 +53,15 @@ export function DemoLoginScreen({
   return (
     <div className="min-h-screen iikds-login-bg flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl shadow-indigo-950/35 p-7 sm:p-9 animate-gentle-pop">
-        {/* Top icon */}
         <div className="flex flex-col items-center text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-white shadow-md mb-3">
             <Compass className="w-6 h-6" />
           </div>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-slate-900">
-            {mode === 'login' ? 'Welcome Back!' : 'Create Account'}
+            {mode === 'login' ? x.welcomeBack : x.createAccount}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {mode === 'login'
-              ? 'Login to your IIKDS account'
-              : 'Start discovering knowledge from images'}
+            {mode === 'login' ? x.loginSubtitle : x.registerSubtitle}
           </p>
         </div>
 
@@ -70,36 +69,30 @@ export function DemoLoginScreen({
           {mode === 'register' && (
             <>
               <div>
-                <label
-                  htmlFor="iikds-name"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Full Name
+                <label htmlFor="iikds-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  {x.fullName}
                 </label>
                 <input
                   id="iikds-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Enter your name"
+                  placeholder={x.fullNamePlaceholder}
                   required
                   className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="iikds-course"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Course / Department
+                <label htmlFor="iikds-course" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  {x.courseLabel}
                 </label>
                 <input
                   id="iikds-course"
                   type="text"
                   value={course}
                   onChange={(e) => setCourse(e.target.value)}
-                  placeholder="e.g., BCA, B.Sc, Class 12"
+                  placeholder={x.coursePlaceholder}
                   className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -107,11 +100,8 @@ export function DemoLoginScreen({
           )}
 
           <div>
-            <label
-              htmlFor="iikds-email"
-              className="block text-xs font-semibold text-slate-700 mb-1.5"
-            >
-              Email Address
+            <label htmlFor="iikds-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {x.emailLabel}
             </label>
             <input
               id="iikds-email"
@@ -125,11 +115,8 @@ export function DemoLoginScreen({
           </div>
 
           <div>
-            <label
-              htmlFor="iikds-password"
-              className="block text-xs font-semibold text-slate-700 mb-1.5"
-            >
-              Password
+            <label htmlFor="iikds-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              {x.passwordLabel}
             </label>
             <input
               id="iikds-password"
@@ -141,11 +128,10 @@ export function DemoLoginScreen({
             />
           </div>
 
-          {/* Study Level & Language compact row */}
           <div className="grid grid-cols-2 gap-2 pt-1">
             {([
-              { id: 'school' as Level, label: 'School', Icon: BookOpen },
-              { id: 'college' as Level, label: 'College', Icon: GraduationCap },
+              { id: 'school' as Level, label: t.school, Icon: BookOpen },
+              { id: 'college' as Level, label: t.college, Icon: GraduationCap },
             ]).map(({ id, label, Icon }) => {
               const active = level === id;
               return (
@@ -187,19 +173,19 @@ export function DemoLoginScreen({
             type="submit"
             className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2"
           >
-            {mode === 'login' ? 'Login' : 'Register'}
+            {mode === 'login' ? x.loginBtn : x.registerBtn}
           </button>
         </form>
 
         <div className="mt-5 text-center space-y-2">
           <p className="text-xs text-slate-600">
-            {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+            {mode === 'login' ? x.noAccount : x.haveAccount}
             <button
               type="button"
               onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
               className="font-semibold text-blue-600 hover:underline cursor-pointer"
             >
-              {mode === 'login' ? 'Register Now' : 'Login'}
+              {mode === 'login' ? x.registerNow : x.loginBtn}
             </button>
           </p>
 
@@ -210,7 +196,7 @@ export function DemoLoginScreen({
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Home</span>
+              <span>{x.backToHome}</span>
             </button>
           )}
         </div>
