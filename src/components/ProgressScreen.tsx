@@ -12,7 +12,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import type { AppState, SubjectId } from '../types';
-import { SUBJECT_META, UI } from '../lib/i18n';
+import { ALL_SUBJECT_IDS, SUBJECT_META, UI } from '../lib/i18n';
 import { CHALLENGES } from '../lib/challenges';
 
 interface ProgressScreenProps {
@@ -24,18 +24,16 @@ export function ProgressScreen({ state }: ProgressScreenProps) {
   const t = UI[lang];
 
   const subjectData = useMemo(() => {
-    const counts: Record<SubjectId, number> = {
-      biology: 0,
-      physics: 0,
-      chemistry: 0,
-      maths: 0,
-    };
+    const counts = {} as Record<SubjectId, number>;
+    for (const id of ALL_SUBJECT_IDS) counts[id] = 0;
     for (const item of state.history) {
       for (const s of item.result.subjects) {
         counts[s.id] = (counts[s.id] || 0) + 1;
       }
     }
-    return (['biology', 'physics', 'chemistry', 'maths'] as SubjectId[]).map((id) => ({
+    const explored = ALL_SUBJECT_IDS.filter((id) => counts[id] > 0);
+    const idsToShow = explored.length > 0 ? explored : ALL_SUBJECT_IDS.slice(0, 4);
+    return idsToShow.map((id) => ({
       id,
       name: SUBJECT_META[id].labels[lang],
       count: counts[id],
