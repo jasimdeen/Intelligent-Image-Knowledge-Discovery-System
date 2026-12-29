@@ -52,8 +52,6 @@ const AUTH_ERRORS: Record<AuthErrorCode, Record<Language, string>> = {
 };
 
 export function DemoLoginScreen({
-  initialName,
-  initialEmail = '',
   initialCourse = 'BCA',
   initialMode = 'login',
   level,
@@ -66,8 +64,8 @@ export function DemoLoginScreen({
   const t = UI[language];
   const x = EXTRA_UI[language];
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
-  const [name, setName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [course, setCourse] = useState(initialCourse || 'BCA');
   const [authError, setAuthError] = useState<AuthErrorCode | null>(null);
