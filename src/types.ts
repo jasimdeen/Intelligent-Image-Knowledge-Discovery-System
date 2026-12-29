@@ -9,7 +9,18 @@ export type Screen =
   | 'progress'
   | 'settings';
 
-export type SubjectId = 'biology' | 'physics' | 'chemistry' | 'maths';
+export type SubjectId =
+  | 'tamil'
+  | 'english'
+  | 'maths'
+  | 'science'
+  | 'physics'
+  | 'chemistry'
+  | 'biology'
+  | 'history'
+  | 'geography'
+  | 'economics'
+  | 'computer_science';
 export type Level = 'school' | 'college';
 export type Language = 'en' | 'ta' | 'hi';
 export type Theme = 'light' | 'dark';

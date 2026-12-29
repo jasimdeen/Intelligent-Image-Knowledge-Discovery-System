@@ -1,7 +1,19 @@
 import { z } from 'zod';
-import type { AnalysisResult, ChallengeVerifyResult, Language, Level } from '../types';
+import type { AnalysisResult, ChallengeVerifyResult, Language, Level, SubjectId } from '../types';
 
-const SubjectIdSchema = z.enum(['biology', 'physics', 'chemistry', 'maths']);
+const SubjectIdSchema = z.enum([
+  'tamil',
+  'english',
+  'maths',
+  'science',
+  'physics',
+  'chemistry',
+  'biology',
+  'history',
+  'geography',
+  'economics',
+  'computer_science',
+]);
 
 const AnalysisClientSchema = z.object({
   isClear: z.boolean(),
@@ -148,6 +160,7 @@ export async function analyzeImage(params: {
   level: Level;
   language: Language;
   confirmedObject?: string;
+  selectedSubjects?: SubjectId[];
 }): Promise<AnalysisResult> {
   const raw = await postWithRetry<unknown>(ANALYZE_URL, params, 90000);
   const parsed = AnalysisClientSchema.safeParse(raw);
