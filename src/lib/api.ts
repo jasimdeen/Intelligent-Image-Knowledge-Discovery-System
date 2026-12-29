@@ -63,7 +63,7 @@ export class ApiError extends Error {
   }
 }
 
-async function postJsonWithTimeout<T>(url: string, body: unknown, timeoutMs = 45000): Promise<T> {
+async function postJsonWithTimeout<T>(url: string, body: unknown, timeoutMs = 90000): Promise<T> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     throw new ApiError('You appear to be offline. Check your internet connection and try again.', 'OFFLINE');
   }
@@ -131,6 +131,17 @@ export async function translateAnalysisResult(params: {
   return parsed.data;
 }
 
+async function postWithRetry<T>(url: string, body: unknown, timeoutMs = 90000): Promise<T> {
+  try {
+    return await postJsonWithTimeout<T>(url, body, timeoutMs);
+  } catch (err) {
+    if (err instanceof ApiError && (err.code === 'TIMEOUT' || err.code === 'NETWORK')) {
+      return await postJsonWithTimeout<T>(url, body, timeoutMs);
+    }
+    throw err;
+  }
+}
+
 export async function analyzeImage(params: {
   imageBase64: string;
   mimeType: string;
@@ -138,7 +149,7 @@ export async function analyzeImage(params: {
   language: Language;
   confirmedObject?: string;
 }): Promise<AnalysisResult> {
-  const raw = await postJsonWithTimeout<unknown>(ANALYZE_URL, params);
+  const raw = await postWithRetry<unknown>(ANALYZE_URL, params, 90000);
   const parsed = AnalysisClientSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError('The AI response format could not be validated. Please scan again.', 'VALIDATION_ERROR');
@@ -155,7 +166,7 @@ export async function verifyChallengeImage(params: {
   level: Level;
   language: Language;
 }): Promise<ChallengeVerifyResult> {
-  const raw = await postJsonWithTimeout<unknown>(CHALLENGE_VERIFY_URL, params);
+  const raw = await postWithRetry<unknown>(CHALLENGE_VERIFY_URL, params, 90000);
   const parsed = ChallengeClientSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError('The verification format could not be validated. Please retry.', 'VALIDATION_ERROR');
