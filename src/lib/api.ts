@@ -106,6 +106,16 @@ async function postJsonWithTimeout<T>(url: string, body: unknown, timeoutMs = 45
   }
 }
 
+const FUNCTIONS_BASE_URL = (
+  (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_FUNCTIONS_URL ||
+  ''
+).replace(/\/$/, '');
+
+const ANALYZE_URL = FUNCTIONS_BASE_URL ? `${FUNCTIONS_BASE_URL}/analyze` : '/api/analyze';
+const CHALLENGE_VERIFY_URL = FUNCTIONS_BASE_URL
+  ? `${FUNCTIONS_BASE_URL}/challenge-verify`
+  : '/api/challenge/verify';
+
 export async function analyzeImage(params: {
   imageBase64: string;
   mimeType: string;
@@ -113,7 +123,7 @@ export async function analyzeImage(params: {
   language: Language;
   confirmedObject?: string;
 }): Promise<AnalysisResult> {
-  const raw = await postJsonWithTimeout<unknown>('/api/analyze', params);
+  const raw = await postJsonWithTimeout<unknown>(ANALYZE_URL, params);
   const parsed = AnalysisClientSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError('The AI response format could not be validated. Please scan again.', 'VALIDATION_ERROR');
@@ -130,7 +140,7 @@ export async function verifyChallengeImage(params: {
   level: Level;
   language: Language;
 }): Promise<ChallengeVerifyResult> {
-  const raw = await postJsonWithTimeout<unknown>('/api/challenge/verify', params);
+  const raw = await postJsonWithTimeout<unknown>(CHALLENGE_VERIFY_URL, params);
   const parsed = ChallengeClientSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError('The verification format could not be validated. Please retry.', 'VALIDATION_ERROR');

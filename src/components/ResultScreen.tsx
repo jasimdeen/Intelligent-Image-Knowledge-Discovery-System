@@ -13,10 +13,51 @@ import {
   Check,
   RefreshCw,
 } from 'lucide-react';
-import type { Language, ScanRecord } from '../types';
+import type { Language, QuizQuestion, ScanRecord } from '../types';
 import { CONFIDENCE_LABELS, SUBJECT_META, UI } from '../lib/i18n';
 import { speakText, stopSpeech } from '../lib/speech';
 import { KnowledgeMap } from './KnowledgeMap';
+
+function shuffleQuizOptions(quiz: QuizQuestion[]): QuizQuestion[] {
+  let prevTarget = -1;
+  let slotPool: number[] = [];
+
+  const nextSlot = (): number => {
+    if (slotPool.length === 0) {
+      slotPool = [0, 1, 2, 3];
+      for (let i = slotPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [slotPool[i], slotPool[j]] = [slotPool[j], slotPool[i]];
+      }
+      if (slotPool[0] === prevTarget) {
+        [slotPool[0], slotPool[1]] = [slotPool[1], slotPool[0]];
+      }
+    }
+    const slot = slotPool.shift()!;
+    prevTarget = slot;
+    return slot;
+  };
+
+  return quiz.map((q) => {
+    if (q.options.length !== 4 || q.correctIndex < 0 || q.correctIndex > 3) {
+      return q;
+    }
+    const correctText = q.options[q.correctIndex];
+    const distractors = q.options.filter((_, idx) => idx !== q.correctIndex);
+    for (let i = distractors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+    }
+    const targetIndex = nextSlot();
+    const newOptions = [...distractors];
+    newOptions.splice(targetIndex, 0, correctText);
+    return {
+      ...q,
+      options: newOptions,
+      correctIndex: targetIndex,
+    };
+  });
+}
 
 type ResultTab = 'overview' | 'map' | 'quiz' | 'notes';
 
@@ -53,11 +94,15 @@ export function ResultScreen({
   const [customName, setCustomName] = useState('');
   const [copiedNotes, setCopiedNotes] = useState(false);
 
-  // Quiz state
+  // Quiz state (shuffled so correct answers sit in varied option positions)
+  const [shuffledQuiz, setShuffledQuiz] = useState<QuizQuestion[]>(() =>
+    shuffleQuizOptions(result.quiz)
+  );
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
   useEffect(() => {
+    setShuffledQuiz(shuffleQuizOptions(result.quiz));
     setAnswers({});
     setQuizSubmitted(false);
     setActiveTab('overview');
@@ -106,13 +151,12 @@ export function ResultScreen({
   };
 
   const handleQuizSubmit = () => {
-    const questions = result.quiz;
     let correct = 0;
-    for (const q of questions) {
+    for (const q of shuffledQuiz) {
       if (answers[q.id] === q.correctIndex) correct += 1;
     }
     setQuizSubmitted(true);
-    onQuizComplete(record.id, correct, questions.length);
+    onQuizComplete(record.id, correct, shuffledQuiz.length);
   };
 
   const handleCopyNotes = async () => {
@@ -423,20 +467,20 @@ export function ResultScreen({
             {quizSubmitted && (
               <span className="text-sm font-semibold text-teal-700 dark:text-teal-300 font-mono-math">
                 {t.quizResult}:{' '}
-                {result.quiz.filter((q) => answers[q.id] === q.correctIndex).length}/
-                {result.quiz.length}
+                {shuffledQuiz.filter((q) => answers[q.id] === q.correctIndex).length}/
+                {shuffledQuiz.length}
               </span>
             )}
           </div>
 
-          {result.quiz.length === 0 ? (
+          {shuffledQuiz.length === 0 ? (
             <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-sm text-slate-500">
               No quiz questions available for this scan.
             </div>
           ) : (
             <>
               <div className="space-y-4">
-                {result.quiz.map((q, idx) => {
+                {shuffledQuiz.map((q, idx) => {
                   const chosen = answers[q.id];
                   const isCorrect = chosen === q.correctIndex;
                   return (
@@ -506,7 +550,7 @@ export function ResultScreen({
                 {!quizSubmitted ? (
                   <button
                     type="button"
-                    disabled={Object.keys(answers).length < result.quiz.length}
+                    disabled={Object.keys(answers).length < shuffledQuiz.length}
                     onClick={handleQuizSubmit}
                     className="px-6 py-3 min-h-[48px] rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                   >
@@ -516,6 +560,7 @@ export function ResultScreen({
                   <button
                     type="button"
                     onClick={() => {
+                      setShuffledQuiz(shuffleQuizOptions(result.quiz));
                       setAnswers({});
                       setQuizSubmitted(false);
                     }}

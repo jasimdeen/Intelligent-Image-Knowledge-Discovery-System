@@ -128,6 +128,52 @@ function extractJsonText(raw: string): string {
   return trimmed;
 }
 
+// Shuffle each question's options so correct answers are evenly distributed
+// across different positions and consecutive questions never share the same slot.
+function shuffleQuizOptions<T extends { options: string[]; correctIndex: number }>(
+  quiz: T[]
+): T[] {
+  let prevTarget = -1;
+  let slotPool: number[] = [];
+
+  const nextSlot = (): number => {
+    if (slotPool.length === 0) {
+      slotPool = [0, 1, 2, 3];
+      for (let i = slotPool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [slotPool[i], slotPool[j]] = [slotPool[j], slotPool[i]];
+      }
+      if (slotPool[0] === prevTarget) {
+        [slotPool[0], slotPool[1]] = [slotPool[1], slotPool[0]];
+      }
+    }
+    const slot = slotPool.shift()!;
+    prevTarget = slot;
+    return slot;
+  };
+
+  return quiz.map((q) => {
+    if (q.options.length !== 4 || q.correctIndex < 0 || q.correctIndex > 3) {
+      return q;
+    }
+    const correctText = q.options[q.correctIndex];
+    const distractors = q.options.filter((_, idx) => idx !== q.correctIndex);
+    // Shuffle distractors
+    for (let i = distractors.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [distractors[i], distractors[j]] = [distractors[j], distractors[i]];
+    }
+    const targetIndex = nextSlot();
+    const newOptions = [...distractors];
+    newOptions.splice(targetIndex, 0, correctText);
+    return {
+      ...q,
+      options: newOptions,
+      correctIndex: targetIndex,
+    };
+  });
+}
+
 function mapGeminiError(err: unknown): { status: number; code: string; message: string } {
   const msg = err instanceof Error ? err.message : String(err);
   const lower = msg.toLowerCase();
@@ -212,7 +258,7 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     confirmedObject
       ? `The student has explicitly confirmed the main object in the image is: "${confirmedObject}". Treat this as the identified object, set needsConfirmation: false, and generate rich accurate connections.`
       : 'Identify the single primary real-world object in the image honestly.',
-    'When isClear is true, ALWAYS generate exactly 5 distinct multiple-choice quiz questions (4 options each, 0-based correctIndex, clear explanation) tied strictly to the relevant subjects identified for this object, and 3 to 5 concise shortNotes for quick revision.',
+    'When isClear is true, ALWAYS generate exactly 5 distinct multiple-choice quiz questions (4 options each, 0-based correctIndex varied across 0, 1, 2, and 3 so the right answer is NOT always option 1, clear explanation) tied strictly to the relevant subjects identified for this object, and 3 to 5 concise shortNotes for quick revision.',
     'Each relevant subject must include 2 to 3 focused concept nodes for the interactive Knowledge Map.',
     'Ensure all text is factually accurate, warm, educational, and completely free of markdown clutter inside JSON string values.',
   ].join('\n');
@@ -339,7 +385,10 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
       return;
     }
 
-    res.json(validated.data);
+    res.json({
+      ...validated.data,
+      quiz: shuffleQuizOptions(validated.data.quiz),
+    });
   } catch (err) {
     const mapped = mapGeminiError(err);
     console.error('[/api/analyze] Gemini error:', err);
