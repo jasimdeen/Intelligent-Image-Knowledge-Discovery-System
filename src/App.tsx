@@ -20,13 +20,53 @@ import { HistoryScreen } from './components/HistoryScreen';
 import { ProgressScreen } from './components/ProgressScreen';
 import { SettingsScreen } from './components/SettingsScreen';
 
+const PROTECTED_SCREENS = new Set<Screen>([
+  'dashboard',
+  'scan',
+  'result',
+  'challenge',
+  'history',
+  'progress',
+  'settings',
+]);
+
+function parseHashRoute(loggedIn: boolean): { screen: Screen; recordId: string | null } {
+  const raw = window.location.hash.replace(/^#\/?/, '').trim();
+  const [segment, param] = raw.split('/');
+
+  if (!loggedIn) {
+    if (segment === 'login' || segment === 'register') {
+      return { screen: 'login', recordId: null };
+    }
+    return { screen: 'splash', recordId: null };
+  }
+
+  if (segment === 'result' && param) {
+    return { screen: 'result', recordId: decodeURIComponent(param) };
+  }
+  if (PROTECTED_SCREENS.has(segment as Screen)) {
+    return { screen: segment as Screen, recordId: null };
+  }
+  if (segment === 'login') {
+    return { screen: 'login', recordId: null };
+  }
+  return { screen: 'dashboard', recordId: null };
+}
+
+function buildHashRoute(screen: Screen, recordId: string | null): string {
+  if (screen === 'splash') return '#home';
+  if (screen === 'result' && recordId) return `#result/${encodeURIComponent(recordId)}`;
+  return `#${screen}`;
+}
+
 export default function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
-  const [screen, setScreen] = useState<Screen>(() =>
-    loadAppState().profile.loggedIn ? 'dashboard' : 'splash'
+  const [initialRoute] = useState(() => parseHashRoute(loadAppState().profile.loggedIn));
+  const [screen, setScreen] = useState<Screen>(initialRoute.screen);
+  const [activeRecordId, setActiveRecordId] = useState<string | null>(initialRoute.recordId);
+  const [loginMode, setLoginMode] = useState<'login' | 'register'>(() =>
+    window.location.hash.includes('register') ? 'register' : 'login'
   );
-  const [activeRecordId, setActiveRecordId] = useState<string | null>(null);
-  const [loginMode, setLoginMode] = useState<'login' | 'register'>('login');
   const [lastImage, setLastImage] = useState<ResizedImageResult | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
@@ -35,6 +75,27 @@ export default function App() {
   useEffect(() => {
     saveAppState(state);
   }, [state]);
+
+  // Keep URL hash synced with current screen so refresh stays on the same page
+  useEffect(() => {
+    const nextHash = buildHashRoute(screen, activeRecordId);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(null, '', nextHash);
+    }
+  }, [screen, activeRecordId]);
+
+  // Handle browser back/forward buttons
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHashRoute(state.profile.loggedIn);
+      setScreen(parsed.screen);
+      if (parsed.recordId) {
+        setActiveRecordId(parsed.recordId);
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, [state.profile.loggedIn]);
 
   // Sync Tailwind dark mode class & document lang for Tamil/Hindi font switching
   useEffect(() => {
@@ -66,6 +127,20 @@ export default function App() {
       },
     }));
     setScreen('dashboard');
+  };
+
+  const handleSignOut = () => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        loggedIn: false,
+      },
+    }));
+    setActiveRecordId(null);
+    setScanError(null);
+    setLoginMode('login');
+    setScreen('splash');
   };
 
   const handleAnalyze = async (image: ResizedImageResult, confirmedObject?: string) => {
@@ -161,6 +236,7 @@ export default function App() {
     setState(fresh);
     setActiveRecordId(null);
     setLastImage(null);
+    setScanError(null);
     setScreen('splash');
   };
 
@@ -217,10 +293,7 @@ export default function App() {
           theme: state.preferences.theme === 'dark' ? 'light' : 'dark',
         })
       }
-      onSignOut={() => {
-        setLoginMode('login');
-        setScreen('splash');
-      }}
+      onSignOut={handleSignOut}
     >
       {screen === 'dashboard' && (
         <DashboardScreen
@@ -306,7 +379,7 @@ export default function App() {
           profileName={state.profile.name}
           preferences={state.preferences}
           onUpdatePreferences={updatePreferences}
-          onSwitchProfile={() => setScreen('login')}
+          onSwitchProfile={handleSignOut}
           onResetData={handleResetAll}
         />
       )}
