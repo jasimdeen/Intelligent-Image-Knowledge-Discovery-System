@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Compass, BookOpen, GraduationCap } from 'lucide-react';
+import { ArrowLeft, Compass, BookOpen, GraduationCap, AlertCircle } from 'lucide-react';
 import type { Language, Level } from '../types';
 import { LANGUAGE_NAMES, UI } from '../lib/i18n';
 import { EXTRA_UI } from '../lib/i18nExtra';
+import { loginAccount, registerAccount, type AuthErrorCode } from '../lib/auth';
 
 interface DemoLoginScreenProps {
   initialName: string;
@@ -16,6 +17,39 @@ interface DemoLoginScreenProps {
   onBack?: () => void;
   onComplete: (profile: { name: string; email: string; course: string }) => void;
 }
+
+const AUTH_ERRORS: Record<AuthErrorCode, Record<Language, string>> = {
+  MISSING_NAME: {
+    en: 'Please enter your full name.',
+    ta: 'உங்கள் முழுப் பெயரை உள்ளிடவும்.',
+    hi: 'कृपया अपना पूरा नाम लिखें।',
+  },
+  INVALID_EMAIL: {
+    en: 'Please enter a valid email address.',
+    ta: 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.',
+    hi: 'कृपया एक मान्य ईमेल पता दर्ज करें।',
+  },
+  WEAK_PASSWORD: {
+    en: 'Password must be at least 6 characters.',
+    ta: 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள் இருக்க வேண்டும்.',
+    hi: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
+  },
+  ALREADY_REGISTERED: {
+    en: 'This email is already registered. Please login instead.',
+    ta: 'இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. தயவுசெய்து உள்நுழையவும்.',
+    hi: 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।',
+  },
+  NOT_REGISTERED: {
+    en: 'This email is not registered. Please register first to login.',
+    ta: 'இந்த மின்னஞ்சல் பதிவு செய்யப்படவில்லை. உள்நுழைய முதலில் பதிவு செய்யவும்.',
+    hi: 'यह ईमेल पंजीकृत नहीं है। लॉगिन करने के लिए पहले रजिस्टर करें।',
+  },
+  WRONG_PASSWORD: {
+    en: 'Incorrect password. Please try again.',
+    ta: 'தவறான கடவுச்சொல். மீண்டும் முயற்சிக்கவும்.',
+    hi: 'गलत पासवर्ड। कृपया फिर से प्रयास करें।',
+  },
+};
 
 export function DemoLoginScreen({
   initialName,
@@ -36,18 +70,37 @@ export function DemoLoginScreen({
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [course, setCourse] = useState(initialCourse || 'BCA');
+  const [authError, setAuthError] = useState<AuthErrorCode | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next);
+    setAuthError(null);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    const derivedName =
-      name.trim() ||
-      (email.includes('@') ? email.split('@')[0].replace(/[._-]+/g, ' ') : '') ||
-      'Student';
-    onComplete({
-      name: derivedName.toUpperCase(),
-      email: email.trim() || 'student@iikds.edu',
-      course: course.trim() || 'BCA',
-    });
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      const result =
+        mode === 'register'
+          ? await registerAccount({ name, email, course, password })
+          : await loginAccount({ email, password });
+
+      if (!result.ok) {
+        setAuthError(result.code);
+        return;
+      }
+
+      onComplete({
+        name: result.account.name,
+        email: result.account.email,
+        course: result.account.course,
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -65,6 +118,33 @@ export function DemoLoginScreen({
           </p>
         </div>
 
+        {authError && (
+          <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p>{AUTH_ERRORS[authError][language]}</p>
+              {authError === 'NOT_REGISTERED' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('register')}
+                  className="mt-1 underline font-semibold text-blue-700 cursor-pointer"
+                >
+                  {x.registerNow}
+                </button>
+              )}
+              {authError === 'ALREADY_REGISTERED' && (
+                <button
+                  type="button"
+                  onClick={() => switchMode('login')}
+                  className="mt-1 underline font-semibold text-blue-700 cursor-pointer"
+                >
+                  {x.loginBtn}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <>
@@ -76,7 +156,10 @@ export function DemoLoginScreen({
                   id="iikds-name"
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setAuthError(null);
+                  }}
                   placeholder={x.fullNamePlaceholder}
                   required
                   className="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -107,9 +190,12 @@ export function DemoLoginScreen({
               id="iikds-email"
               type="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setAuthError(null);
+              }}
               placeholder="you@example.com"
-              required={mode === 'register'}
+              required
               className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -122,8 +208,13 @@ export function DemoLoginScreen({
               id="iikds-password"
               type="password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setAuthError(null);
+              }}
+              placeholder={mode === 'register' ? 'Min. 6 characters' : '••••••••'}
+              required
+              minLength={mode === 'register' ? 6 : 1}
               className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -171,7 +262,8 @@ export function DemoLoginScreen({
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2"
+            disabled={submitting}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2 disabled:opacity-60"
           >
             {mode === 'login' ? x.loginBtn : x.registerBtn}
           </button>
@@ -182,7 +274,7 @@ export function DemoLoginScreen({
             {mode === 'login' ? x.noAccount : x.haveAccount}
             <button
               type="button"
-              onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+              onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
               className="font-semibold text-blue-600 hover:underline cursor-pointer"
             >
               {mode === 'login' ? x.registerNow : x.loginBtn}
