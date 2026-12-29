@@ -19,6 +19,42 @@ import { translateAnalysisResult } from '../lib/api';
 import { speakText, stopSpeech } from '../lib/speech';
 import { KnowledgeMap } from './KnowledgeMap';
 
+function textMatchesLanguage(text: string, target: Language): boolean {
+  if (!text || !text.trim()) return true;
+  if (target === 'ta') return /[\u0B80-\u0BFF]/.test(text);
+  if (target === 'hi') return /[\u0900-\u097F]/.test(text);
+  return !/[\u0B80-\u0BFF\u0900-\u097F]/.test(text);
+}
+
+const TRANS_CACHE_KEY = 'ikds_translation_cache_v1';
+
+function loadCachedTranslation(key: string): AnalysisResult | null {
+  try {
+    const raw = localStorage.getItem(TRANS_CACHE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, AnalysisResult>;
+    return map[key] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedTranslation(key: string, value: AnalysisResult): void {
+  try {
+    const raw = localStorage.getItem(TRANS_CACHE_KEY);
+    const map: Record<string, AnalysisResult> = raw ? JSON.parse(raw) : {};
+    map[key] = value;
+    // Keep last 20 cached translations to stay well under quota
+    const keys = Object.keys(map);
+    if (keys.length > 20) {
+      delete map[keys[0]];
+    }
+    localStorage.setItem(TRANS_CACHE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function shuffleQuizOptions(quiz: QuizQuestion[]): QuizQuestion[] {
   let prevTarget = -1;
   let slotPool: number[] = [];
@@ -91,12 +127,16 @@ export function ResultScreen({
   const [translationCache, setTranslationCache] = useState<Record<string, AnalysisResult>>({});
   const [isTranslating, setIsTranslating] = useState(false);
   const [translationError, setTranslationError] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
 
   const cacheKey = `${record.id}:${language}`;
-  const result =
-    language === record.language
-      ? record.result
-      : translationCache[cacheKey] ?? record.result;
+  const persistedTranslation = loadCachedTranslation(cacheKey);
+  const alreadyMatchesLanguage =
+    textMatchesLanguage(record.result.summary, language) &&
+    textMatchesLanguage(record.result.objectName, language);
+  const result = alreadyMatchesLanguage
+    ? record.result
+    : translationCache[cacheKey] ?? persistedTranslation ?? record.result;
 
   const [activeTab, setActiveTab] = useState<ResultTab>('overview');
   const [speaking, setSpeaking] = useState(false);
@@ -111,15 +151,19 @@ export function ResultScreen({
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
-  // Automatically translate ALL scan details (A to Z) when user taps Tamil / Hindi / English
+  // Automatically translate ALL scan details (A to Z) whenever the displayed text
+  // is not actually in the selected language (even if record.language matched!)
   useEffect(() => {
     setTranslationError(null);
     if (!record.result.isClear) return;
-    if (language === record.language) {
+    if (alreadyMatchesLanguage) {
       setIsTranslating(false);
       return;
     }
-    if (translationCache[cacheKey]) {
+    if (translationCache[cacheKey] || persistedTranslation) {
+      if (!translationCache[cacheKey] && persistedTranslation) {
+        setTranslationCache((prev) => ({ ...prev, [cacheKey]: persistedTranslation }));
+      }
       setIsTranslating(false);
       return;
     }
@@ -132,6 +176,7 @@ export function ResultScreen({
     })
       .then((translated) => {
         if (cancelled) return;
+        saveCachedTranslation(cacheKey, translated);
         setTranslationCache((prev) => ({
           ...prev,
           [cacheKey]: translated,
@@ -154,7 +199,7 @@ export function ResultScreen({
     return () => {
       cancelled = true;
     };
-  }, [record.id, record.language, language, cacheKey]);
+  }, [record.id, language, cacheKey, alreadyMatchesLanguage, retryTick]);
 
   // Keep shuffled quiz synced when translated result arrives (preserving question option order when possible)
   useEffect(() => {
@@ -350,8 +395,15 @@ export function ResultScreen({
       )}
 
       {translationError && !isTranslating && (
-        <div className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs">
-          {translationError}
+        <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs">
+          <span>{translationError}</span>
+          <button
+            type="button"
+            onClick={() => setRetryTick((n) => n + 1)}
+            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer whitespace-nowrap"
+          >
+            {t.retry}
+          </button>
         </div>
       )}
 

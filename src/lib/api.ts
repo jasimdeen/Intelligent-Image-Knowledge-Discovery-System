@@ -123,7 +123,7 @@ export async function translateAnalysisResult(params: {
   targetLanguage: Language;
   result: AnalysisResult;
 }): Promise<AnalysisResult> {
-  const raw = await postJsonWithTimeout<unknown>(TRANSLATE_URL, params, 60000);
+  const raw = await postJsonWithTimeout<unknown>(TRANSLATE_URL, params, 90000);
   const parsed = AnalysisClientSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError('Could not validate the translated content.', 'VALIDATION_ERROR');
