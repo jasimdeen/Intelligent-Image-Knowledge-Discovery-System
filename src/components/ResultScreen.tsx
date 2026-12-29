@@ -13,8 +13,9 @@ import {
   Check,
   RefreshCw,
 } from 'lucide-react';
-import type { Language, QuizQuestion, ScanRecord } from '../types';
+import type { AnalysisResult, Language, QuizQuestion, ScanRecord } from '../types';
 import { CONFIDENCE_LABELS, SUBJECT_META, UI } from '../lib/i18n';
+import { translateAnalysisResult } from '../lib/api';
 import { speakText, stopSpeech } from '../lib/speech';
 import { KnowledgeMap } from './KnowledgeMap';
 
@@ -87,7 +88,16 @@ export function ResultScreen({
   onScanAnother,
 }: ResultScreenProps) {
   const t = UI[language];
-  const { result } = record;
+  const [translationCache, setTranslationCache] = useState<Record<string, AnalysisResult>>({});
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [translationError, setTranslationError] = useState<string | null>(null);
+
+  const cacheKey = `${record.id}:${language}`;
+  const result =
+    language === record.language
+      ? record.result
+      : translationCache[cacheKey] ?? record.result;
+
   const [activeTab, setActiveTab] = useState<ResultTab>('overview');
   const [speaking, setSpeaking] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
@@ -96,13 +106,70 @@ export function ResultScreen({
 
   // Quiz state (shuffled so correct answers sit in varied option positions)
   const [shuffledQuiz, setShuffledQuiz] = useState<QuizQuestion[]>(() =>
-    shuffleQuizOptions(result.quiz)
+    shuffleQuizOptions(record.result.quiz)
   );
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [quizSubmitted, setQuizSubmitted] = useState(false);
 
+  // Automatically translate ALL scan details (A to Z) when user taps Tamil / Hindi / English
   useEffect(() => {
-    setShuffledQuiz(shuffleQuizOptions(result.quiz));
+    setTranslationError(null);
+    if (!record.result.isClear) return;
+    if (language === record.language) {
+      setIsTranslating(false);
+      return;
+    }
+    if (translationCache[cacheKey]) {
+      setIsTranslating(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsTranslating(true);
+    translateAnalysisResult({
+      targetLanguage: language,
+      result: record.result,
+    })
+      .then((translated) => {
+        if (cancelled) return;
+        setTranslationCache((prev) => ({
+          ...prev,
+          [cacheKey]: translated,
+        }));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTranslationError(
+          language === 'ta'
+            ? 'விவரங்களை மொழிபெயர்க்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+            : language === 'hi'
+            ? 'विवरण का अनुवाद नहीं हो सका। कृपया पुनः प्रयास करें।'
+            : 'Could not translate details right now. Please try again.'
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setIsTranslating(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [record.id, record.language, language, cacheKey]);
+
+  // Keep shuffled quiz synced when translated result arrives (preserving question option order when possible)
+  useEffect(() => {
+    if (isTranslating) return;
+    setShuffledQuiz((prev) => {
+      if (prev.length === result.quiz.length && prev.every((q, i) => q.id === result.quiz[i].id)) {
+        // Already shuffled for this record — keep translated text aligned by question id
+        return result.quiz;
+      }
+      return shuffleQuizOptions(result.quiz);
+    });
+  }, [result, isTranslating]);
+
+  useEffect(() => {
+    setShuffledQuiz(shuffleQuizOptions(record.result.quiz));
     setAnswers({});
     setQuizSubmitted(false);
     setActiveTab('overview');
@@ -266,6 +333,25 @@ export function ResultScreen({
       {voiceNotice && (
         <div className="px-4 py-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs">
           {voiceNotice}
+        </div>
+      )}
+
+      {isTranslating && (
+        <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-indigo-500/15 border border-indigo-400/30 text-indigo-700 dark:text-indigo-200 text-xs font-medium">
+          <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+          <span>
+            {language === 'ta'
+              ? 'அனைத்து விவரங்களும் தமிழில் மொழிபெயர்க்கப்படுகின்றன...'
+              : language === 'hi'
+              ? 'सभी विवरण हिन्दी में अनुवाद किए जा रहे हैं...'
+              : 'Translating all details to English...'}
+          </span>
+        </div>
+      )}
+
+      {translationError && !isTranslating && (
+        <div className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 text-xs">
+          {translationError}
         </div>
       )}
 
@@ -536,7 +622,17 @@ export function ResultScreen({
                           }`}
                         >
                           <span className="font-semibold">
-                            {isCorrect ? 'Correct · ' : 'Explanation · '}
+                            {isCorrect
+                              ? language === 'ta'
+                                ? 'சரி · '
+                                : language === 'hi'
+                                ? 'सही · '
+                                : 'Correct · '
+                              : language === 'ta'
+                              ? 'விளக்கம் · '
+                              : language === 'hi'
+                              ? 'व्याख्या · '
+                              : 'Explanation · '}
                           </span>
                           {q.explanation}
                         </div>
@@ -596,7 +692,19 @@ export function ResultScreen({
                 className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer"
               >
                 {copiedNotes ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedNotes ? 'Copied' : 'Copy'}</span>
+                <span>
+                  {copiedNotes
+                    ? language === 'ta'
+                      ? 'நகலெடுக்கப்பட்டது'
+                      : language === 'hi'
+                      ? 'कॉपी हो गया'
+                      : 'Copied'
+                    : language === 'ta'
+                    ? 'நகலெடு'
+                    : language === 'hi'
+                    ? 'कॉपी'
+                    : 'Copy'}
+                </span>
               </button>
             </div>
           </div>
