@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, Compass, BookOpen, GraduationCap, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Compass, BookOpen, GraduationCap, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import type { User } from '@supabase/supabase-js';
 import type { Language, Level } from '../types';
 import { LANGUAGE_NAMES, UI } from '../lib/i18n';
 import { EXTRA_UI } from '../lib/i18nExtra';
-import { loginAccount, registerAccount, type AuthErrorCode } from '../lib/auth';
+import { supabase } from '../lib/supabase';
 
 interface DemoLoginScreenProps {
-  initialName: string;
-  initialEmail?: string;
   initialCourse?: string;
   initialMode?: 'login' | 'register';
   level: Level;
@@ -15,41 +14,8 @@ interface DemoLoginScreenProps {
   onLevelChange: (level: Level) => void;
   onLanguageChange: (lang: Language) => void;
   onBack?: () => void;
-  onComplete: (profile: { name: string; email: string; course: string }) => void;
+  onAuthSuccess: (user: User, profileMeta?: { name: string; course: string }) => void;
 }
-
-const AUTH_ERRORS: Record<AuthErrorCode, Record<Language, string>> = {
-  MISSING_NAME: {
-    en: 'Please enter your full name.',
-    ta: 'உங்கள் முழுப் பெயரை உள்ளிடவும்.',
-    hi: 'कृपया अपना पूरा नाम लिखें।',
-  },
-  INVALID_EMAIL: {
-    en: 'Please enter a valid email address.',
-    ta: 'சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.',
-    hi: 'कृपया एक मान्य ईमेल पता दर्ज करें।',
-  },
-  WEAK_PASSWORD: {
-    en: 'Password must be at least 6 characters.',
-    ta: 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள் இருக்க வேண்டும்.',
-    hi: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
-  },
-  ALREADY_REGISTERED: {
-    en: 'This email is already registered. Please login instead.',
-    ta: 'இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. தயவுசெய்து உள்நுழையவும்.',
-    hi: 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।',
-  },
-  NOT_REGISTERED: {
-    en: 'This email is not registered. Please register first to login.',
-    ta: 'இந்த மின்னஞ்சல் பதிவு செய்யப்படவில்லை. உள்நுழைய முதலில் பதிவு செய்யவும்.',
-    hi: 'यह ईमेल पंजीकृत नहीं है। लॉगिन करने के लिए पहले रजिस्टर करें।',
-  },
-  WRONG_PASSWORD: {
-    en: 'Incorrect password. Please try again.',
-    ta: 'தவறான கடவுச்சொல். மீண்டும் முயற்சிக்கவும்.',
-    hi: 'गलत पासवर्ड। कृपया फिर से प्रयास करें।',
-  },
-};
 
 export function DemoLoginScreen({
   initialCourse = 'BCA',
@@ -59,7 +25,7 @@ export function DemoLoginScreen({
   onLevelChange,
   onLanguageChange,
   onBack,
-  onComplete,
+  onAuthSuccess,
 }: DemoLoginScreenProps) {
   const t = UI[language];
   const x = EXTRA_UI[language];
@@ -68,34 +34,112 @@ export function DemoLoginScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [course, setCourse] = useState(initialCourse || 'BCA');
-  const [authError, setAuthError] = useState<AuthErrorCode | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const switchMode = (next: 'login' | 'register') => {
     setMode(next);
-    setAuthError(null);
+    setErrorMsg(null);
+    setInfoMsg(null);
+  };
+
+  const mapAuthError = (rawMessage: string): string => {
+    const lower = rawMessage.toLowerCase();
+    if (lower.includes('invalid login credentials')) {
+      return language === 'ta'
+        ? 'தவறான மின்னஞ்சல் அல்லது கடவுச்சொல். முதலில் பதிவு செய்யவும்.'
+        : language === 'hi'
+        ? 'गलत ईमेल या पासवर्ड। पहले रजिस्टर करें।'
+        : 'Invalid email or password. Only registered accounts can login.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return language === 'ta'
+        ? 'உங்கள் மின்னஞ்சலைச் சரிபார்த்து உறுதிப்படுத்தவும்.'
+        : language === 'hi'
+        ? 'कृपया अपना ईमेल सत्यापित करें और फिर लॉगिन करें।'
+        : 'Please confirm your email address from your inbox before logging in.';
+    }
+    if (lower.includes('user already registered') || lower.includes('already been registered')) {
+      return language === 'ta'
+        ? 'இந்த மின்னஞ்சல் ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது. தயவுசெய்து உள்நுழையவும்.'
+        : language === 'hi'
+        ? 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।'
+        : 'This email is already registered. Please login instead.';
+    }
+    if (lower.includes('password should be at least')) {
+      return language === 'ta'
+        ? 'கடவுச்சொல் குறைந்தது 6 எழுத்துகள் இருக்க வேண்டும்.'
+        : language === 'hi'
+        ? 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।'
+        : 'Password must be at least 6 characters.';
+    }
+    return rawMessage;
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setAuthError(null);
+    setErrorMsg(null);
+    setInfoMsg(null);
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = name.trim();
+    const cleanCourse = course.trim() || 'BCA';
+
+    if (mode === 'register' && !cleanName) {
+      setErrorMsg(
+        language === 'ta'
+          ? 'உங்கள் முழுப் பெயரை உள்ளிடவும்.'
+          : language === 'hi'
+          ? 'कृपया अपना पूरा नाम लिखें।'
+          : 'Please enter your full name.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const result =
-        mode === 'register'
-          ? await registerAccount({ name, email, course, password })
-          : await loginAccount({ email, password });
-
-      if (!result.ok) {
-        setAuthError(result.code);
-        return;
+      if (mode === 'register') {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: {
+              name: cleanName.toUpperCase(),
+              course: cleanCourse,
+            },
+          },
+        });
+        if (error) {
+          setErrorMsg(mapAuthError(error.message));
+          return;
+        }
+        if (data.session && data.user) {
+          onAuthSuccess(data.user, { name: cleanName.toUpperCase(), course: cleanCourse });
+          return;
+        }
+        // Email confirmation is enabled in Supabase Auth settings
+        setInfoMsg(
+          language === 'ta'
+            ? 'கணக்கு உருவாக்கப்பட்டது! உங்கள் மின்னஞ்சல் இன்பாக்ஸில் உறுதிப்படுத்தி பின்னர் உள்நுழையவும்.'
+            : language === 'hi'
+            ? 'खाता बन गया है! कृपया अपने ईमेल इनबॉक्स से पुष्टि करें और फिर लॉगिन करें।'
+            : 'Account created! Please check your email inbox to confirm your account, then login.'
+        );
+        setMode('login');
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error) {
+          setErrorMsg(mapAuthError(error.message));
+          return;
+        }
+        if (data.user) {
+          onAuthSuccess(data.user);
+        }
       }
-
-      onComplete({
-        name: result.account.name,
-        email: result.account.email,
-        course: result.account.course,
-      });
     } finally {
       setSubmitting(false);
     }
@@ -116,30 +160,17 @@ export function DemoLoginScreen({
           </p>
         </div>
 
-        {authError && (
+        {errorMsg && (
           <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p>{AUTH_ERRORS[authError][language]}</p>
-              {authError === 'NOT_REGISTERED' && (
-                <button
-                  type="button"
-                  onClick={() => switchMode('register')}
-                  className="mt-1 underline font-semibold text-blue-700 cursor-pointer"
-                >
-                  {x.registerNow}
-                </button>
-              )}
-              {authError === 'ALREADY_REGISTERED' && (
-                <button
-                  type="button"
-                  onClick={() => switchMode('login')}
-                  className="mt-1 underline font-semibold text-blue-700 cursor-pointer"
-                >
-                  {x.loginBtn}
-                </button>
-              )}
-            </div>
+            <p>{errorMsg}</p>
+          </div>
+        )}
+
+        {infoMsg && (
+          <div className="mb-4 flex items-start gap-2.5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-medium">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+            <p>{infoMsg}</p>
           </div>
         )}
 
@@ -156,7 +187,7 @@ export function DemoLoginScreen({
                   value={name}
                   onChange={(e) => {
                     setName(e.target.value);
-                    setAuthError(null);
+                    setErrorMsg(null);
                   }}
                   placeholder={x.fullNamePlaceholder}
                   required
@@ -190,10 +221,11 @@ export function DemoLoginScreen({
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
-                setAuthError(null);
+                setErrorMsg(null);
               }}
               placeholder="you@example.com"
               required
+              autoComplete="email"
               className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -208,11 +240,12 @@ export function DemoLoginScreen({
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
-                setAuthError(null);
+                setErrorMsg(null);
               }}
               placeholder={mode === 'register' ? 'Min. 6 characters' : '••••••••'}
               required
               minLength={mode === 'register' ? 6 : 1}
+              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               className="w-full px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             />
           </div>
@@ -261,9 +294,10 @@ export function DemoLoginScreen({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2 disabled:opacity-60"
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:opacity-95 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-500/30 transition-all cursor-pointer mt-2 disabled:opacity-60 inline-flex items-center justify-center gap-2"
           >
-            {mode === 'login' ? x.loginBtn : x.registerBtn}
+            {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+            <span>{mode === 'login' ? x.loginBtn : x.registerBtn}</span>
           </button>
         </form>
 
