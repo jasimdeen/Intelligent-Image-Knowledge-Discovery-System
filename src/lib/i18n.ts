@@ -12,6 +12,20 @@ export const SPEECH_LOCALES: Record<Language, string[]> = {
   hi: ['hi-IN', 'hi'],
 };
 
+export const ALL_SUBJECT_IDS: SubjectId[] = [
+  'tamil',
+  'english',
+  'maths',
+  'science',
+  'physics',
+  'chemistry',
+  'biology',
+  'history',
+  'geography',
+  'economics',
+  'computer_science',
+];
+
 export const SUBJECT_META: Record<
   SubjectId,
   {
@@ -23,13 +37,37 @@ export const SUBJECT_META: Record<
     labels: Record<Language, string>;
   }
 > = {
-  biology: {
-    color: '#059669',
-    bgLight: 'bg-emerald-50',
-    bgDark: 'dark:bg-emerald-950/40',
-    border: 'border-emerald-200 dark:border-emerald-800/70',
-    text: 'text-emerald-700 dark:text-emerald-300',
-    labels: { en: 'Biology', ta: 'உயிரியல்', hi: 'जीव विज्ञान' },
+  tamil: {
+    color: '#e11d48',
+    bgLight: 'bg-rose-50',
+    bgDark: 'dark:bg-rose-950/40',
+    border: 'border-rose-200 dark:border-rose-800/70',
+    text: 'text-rose-700 dark:text-rose-300',
+    labels: { en: 'Tamil', ta: 'தமிழ்', hi: 'तमिल' },
+  },
+  english: {
+    color: '#2563eb',
+    bgLight: 'bg-blue-50',
+    bgDark: 'dark:bg-blue-950/40',
+    border: 'border-blue-200 dark:border-blue-800/70',
+    text: 'text-blue-700 dark:text-blue-300',
+    labels: { en: 'English', ta: 'ஆங்கிலம்', hi: 'अंग्रेज़ी' },
+  },
+  maths: {
+    color: '#d97706',
+    bgLight: 'bg-amber-50',
+    bgDark: 'dark:bg-amber-950/40',
+    border: 'border-amber-200 dark:border-amber-800/70',
+    text: 'text-amber-700 dark:text-amber-300',
+    labels: { en: 'Mathematics', ta: 'கணிதம்', hi: 'गणित' },
+  },
+  science: {
+    color: '#0891b2',
+    bgLight: 'bg-cyan-50',
+    bgDark: 'dark:bg-cyan-950/40',
+    border: 'border-cyan-200 dark:border-cyan-800/70',
+    text: 'text-cyan-700 dark:text-cyan-300',
+    labels: { en: 'Science', ta: 'அறிவியல்', hi: 'विज्ञान' },
   },
   physics: {
     color: '#4f46e5',
@@ -47,13 +85,45 @@ export const SUBJECT_META: Record<
     text: 'text-teal-700 dark:text-teal-300',
     labels: { en: 'Chemistry', ta: 'வேதியியல்', hi: 'रसायन विज्ञान' },
   },
-  maths: {
-    color: '#d97706',
-    bgLight: 'bg-amber-50',
-    bgDark: 'dark:bg-amber-950/40',
-    border: 'border-amber-200 dark:border-amber-800/70',
-    text: 'text-amber-700 dark:text-amber-300',
-    labels: { en: 'Maths', ta: 'கணிதம்', hi: 'गणित' },
+  biology: {
+    color: '#059669',
+    bgLight: 'bg-emerald-50',
+    bgDark: 'dark:bg-emerald-950/40',
+    border: 'border-emerald-200 dark:border-emerald-800/70',
+    text: 'text-emerald-700 dark:text-emerald-300',
+    labels: { en: 'Biology', ta: 'உயிரியல்', hi: 'जीव विज्ञान' },
+  },
+  history: {
+    color: '#b45309',
+    bgLight: 'bg-orange-50',
+    bgDark: 'dark:bg-orange-950/40',
+    border: 'border-orange-200 dark:border-orange-800/70',
+    text: 'text-orange-700 dark:text-orange-300',
+    labels: { en: 'History', ta: 'வரலாறு', hi: 'इतिहास' },
+  },
+  geography: {
+    color: '#16a34a',
+    bgLight: 'bg-green-50',
+    bgDark: 'dark:bg-green-950/40',
+    border: 'border-green-200 dark:border-green-800/70',
+    text: 'text-green-700 dark:text-green-300',
+    labels: { en: 'Geography', ta: 'புவியியல்', hi: 'भूगोल' },
+  },
+  economics: {
+    color: '#9333ea',
+    bgLight: 'bg-purple-50',
+    bgDark: 'dark:bg-purple-950/40',
+    border: 'border-purple-200 dark:border-purple-800/70',
+    text: 'text-purple-700 dark:text-purple-300',
+    labels: { en: 'Economics', ta: 'பொருளாதாரம்', hi: 'अर्थशास्त्र' },
+  },
+  computer_science: {
+    color: '#c026d3',
+    bgLight: 'bg-fuchsia-50',
+    bgDark: 'dark:bg-fuchsia-950/40',
+    border: 'border-fuchsia-200 dark:border-fuchsia-800/70',
+    text: 'text-fuchsia-700 dark:text-fuchsia-300',
+    labels: { en: 'Computer Science', ta: 'கணினி அறிவியல்', hi: 'कंप्यूटर विज्ञान' },
   },
 };
 

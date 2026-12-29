@@ -35,14 +35,15 @@ function renderToJpeg(img: HTMLImageElement, maxSide: number, quality: number): 
 }
 
 export async function resizeImageFile(file: File): Promise<ResizedImageResult> {
-  if (!file.type.startsWith('image/')) {
+  const isImageExt = /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
+  if (!file.type.startsWith('image/') && !isImageExt) {
     throw new Error('Please choose a valid image file.');
   }
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await loadImage(objectUrl);
-    const full = renderToJpeg(img, 1024, 0.82);
-    const thumb = renderToJpeg(img, 260, 0.65);
+    const full = renderToJpeg(img, 768, 0.78);
+    const thumb = renderToJpeg(img, 240, 0.62);
     return {
       base64: full.dataUrl.split(',')[1] || '',
       dataUrl: full.dataUrl,
@@ -72,8 +73,8 @@ export async function resizeVideoFrame(video: HTMLVideoElement): Promise<Resized
   rctx.drawImage(video, 0, 0, vw, vh);
   const tempUrl = rawCanvas.toDataURL('image/jpeg', 0.9);
   const img = await loadImage(tempUrl);
-  const full = renderToJpeg(img, 1024, 0.82);
-  const thumb = renderToJpeg(img, 260, 0.65);
+  const full = renderToJpeg(img, 768, 0.78);
+  const thumb = renderToJpeg(img, 240, 0.62);
   return {
     base64: full.dataUrl.split(',')[1] || '',
     dataUrl: full.dataUrl,

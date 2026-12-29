@@ -9,13 +9,15 @@ import {
   X,
   ScanLine,
 } from 'lucide-react';
-import type { Language, Level } from '../types';
-import { UI } from '../lib/i18n';
+import type { Language, Level, SubjectId } from '../types';
+import { ALL_SUBJECT_IDS, SUBJECT_META, UI } from '../lib/i18n';
 import { resizeImageFile, resizeVideoFrame, type ResizedImageResult } from '../lib/imageUtils';
 
 interface ScanScreenProps {
   language: Language;
   level: Level;
+  selectedSubjects: SubjectId[];
+  onSelectedSubjectsChange: (subjects: SubjectId[]) => void;
   isAnalyzing: boolean;
   error: string | null;
   onAnalyze: (image: ResizedImageResult) => void;
@@ -25,6 +27,8 @@ interface ScanScreenProps {
 export function ScanScreen({
   language,
   level,
+  selectedSubjects,
+  onSelectedSubjectsChange,
   isAnalyzing,
   error,
   onAnalyze,
@@ -130,6 +134,24 @@ export function ScanScreen({
 
   const approxKb = preview ? Math.round((preview.base64.length * 3) / 4 / 1024) : 0;
 
+  const toggleSubject = (subject: SubjectId) => {
+    if (selectedSubjects.includes(subject)) {
+      onSelectedSubjectsChange(selectedSubjects.filter((s) => s !== subject));
+    } else {
+      onSelectedSubjectsChange([...selectedSubjects, subject]);
+    }
+  };
+
+  const pickerTitle =
+    language === 'ta'
+      ? 'பாடத்தைத் தேர்ந்தெடுக்கவும் (தேர்ந்தெடுத்த பாடம் மட்டும் வெளியீட்டில் வரும்)'
+      : language === 'hi'
+      ? 'विषय चुनें (केवल चुना गया विषय ही आउटपुट में आएगा)'
+      : 'Choose Subject (Only selected subjects appear in output)';
+
+  const autoLabel =
+    language === 'ta' ? 'தானியங்கி (அனைத்தும்)' : language === 'hi' ? 'ऑटो (सभी)' : 'All (Auto)';
+
   return (
     <div className="max-w-3xl mx-auto space-y-5 animate-fade-slide">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
@@ -144,6 +166,57 @@ export function ScanScreen({
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
           {level === 'school' ? t.school : t.college} · {language.toUpperCase()}
         </span>
+      </div>
+
+      {/* Subject Picker */}
+      <div className="rounded-2xl bg-white dark:bg-[#10193a]/80 border border-slate-200 dark:border-white/15 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+            {pickerTitle}
+          </p>
+          {selectedSubjects.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectedSubjectsChange([])}
+              className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-300 hover:underline cursor-pointer whitespace-nowrap"
+            >
+              {autoLabel}
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onSelectedSubjectsChange([])}
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+              selectedSubjects.length === 0
+                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm'
+                : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:border-indigo-400'
+            }`}
+          >
+            {autoLabel}
+          </button>
+
+          {ALL_SUBJECT_IDS.map((subjectId) => {
+            const active = selectedSubjects.includes(subjectId);
+            const meta = SUBJECT_META[subjectId];
+            return (
+              <button
+                key={subjectId}
+                type="button"
+                onClick={() => toggleSubject(subjectId)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-transparent shadow-sm'
+                    : 'bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:border-indigo-400'
+                }`}
+              >
+                {meta.labels[language]}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Offline banner */}
