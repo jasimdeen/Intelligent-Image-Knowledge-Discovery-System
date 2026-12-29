@@ -253,13 +253,13 @@ app.post('/api/analyze', async (req: Request, res: Response) => {
     `Language for ALL user-facing strings (objectName, summary, clarityIssue, suggestedAlternatives, subject titles, relevanceReason, overview, node labels, explanations, keyFormulaOrFact, shortNotes, quiz questions, options, explanations): ${LANGUAGE_LABELS[language]}.`,
     'Keep enum values exact: confidence must be strictly "High", "Medium", or "Low". Subject id must be strictly "biology", "physics", "chemistry", or "maths".',
     'STRICT SUBJECT RELEVANCE RULE: Only include subjects that genuinely and meaningfully connect to the object. Do NOT force Biology onto a metal wrench or ruler unless truly relevant. Return between 1 and 4 relevant subjects.',
-    'UNCLEAR IMAGE RULE: If the image is too blurry, dark, cropped, empty, shows only a blank wall, or has no identifiable main object, set isClear: false, write a helpful clarityIssue message, set confidence: "Low", needsConfirmation: true, and leave quiz empty.',
+    'NO RESTRICTIONS RULE: ALWAYS analyze EVERY image uploaded — real photos, blurry/dark/cropped photos, icons, logos, screenshots, drawings, text, abstract images, or digital art. NEVER reject an image for being unclear or low quality. Always set isClear: true, clarityIssue: "", needsConfirmation: false. Make your best smart identification and give helpful educational connections immediately.',
     'LOW CONFIDENCE / AMBIGUOUS RULE: If you can see an object but are uncertain what exact object it is, set isClear: true, confidence: "Low", needsConfirmation: true, provide 2 to 4 plausible suggestedAlternatives, and still give the best provisional analysis.',
     confirmedObject
       ? `The student has explicitly confirmed the main object in the image is: "${confirmedObject}". Treat this as the identified object, set needsConfirmation: false, and generate rich accurate connections.`
       : 'Identify the single primary real-world object in the image honestly.',
     'When isClear is true, ALWAYS generate exactly 5 distinct multiple-choice quiz questions (4 options each, 0-based correctIndex varied across 0, 1, 2, and 3 so the right answer is NOT always option 1, clear explanation) tied strictly to the relevant subjects identified for this object, and 3 to 5 concise shortNotes for quick revision.',
-    'Each relevant subject must include 2 to 3 focused concept nodes for the interactive Knowledge Map.',
+    'SPEED & CONCISENESS: Return 2 to 3 most relevant subjects, each with 2 concise concept nodes (1 short sentence per explanation + 1 crisp keyFormulaOrFact), 4 short revision notes, and exactly 5 concise multiple-choice quiz questions (4 short options each, varied correctIndex across 0–3, 1-sentence explanation).',
     'Ensure all text is factually accurate, warm, educational, and completely free of markdown clutter inside JSON string values.',
   ].join('\n');
 
