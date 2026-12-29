@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
-import type { AppPreferences, AppState, ChallengeCompletion, ScanRecord, Screen } from './types';
+import type { AppPreferences, AppState, ChallengeCompletion, ScanRecord, Screen, SubjectId } from './types';
 import {
   computeUpdatedStateForChallenge,
   computeUpdatedStateForScan,
@@ -81,6 +81,7 @@ export default function App() {
     window.location.hash.includes('register') ? 'register' : 'login'
   );
   const [lastImage, setLastImage] = useState<ResizedImageResult | null>(null);
+  const [selectedSubjects, setSelectedSubjects] = useState<SubjectId[]>([]);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
 
@@ -214,6 +215,7 @@ export default function App() {
         level: state.preferences.level,
         language: state.preferences.language,
         confirmedObject,
+        selectedSubjects: selectedSubjects.length > 0 ? selectedSubjects : undefined,
       });
 
       const id =
@@ -412,6 +414,8 @@ export default function App() {
         <ScanScreen
           language={state.preferences.language}
           level={state.preferences.level}
+          selectedSubjects={selectedSubjects}
+          onSelectedSubjectsChange={setSelectedSubjects}
           isAnalyzing={isAnalyzing}
           error={scanError}
           onAnalyze={(img) => handleAnalyze(img)}
@@ -442,6 +446,8 @@ export default function App() {
         <ScanScreen
           language={state.preferences.language}
           level={state.preferences.level}
+          selectedSubjects={selectedSubjects}
+          onSelectedSubjectsChange={setSelectedSubjects}
           isAnalyzing={isAnalyzing}
           error={scanError}
           onAnalyze={(img) => handleAnalyze(img)}
