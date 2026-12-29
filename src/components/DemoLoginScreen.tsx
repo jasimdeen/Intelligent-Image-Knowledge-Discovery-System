@@ -5,6 +5,7 @@ import type { Language, Level } from '../types';
 import { LANGUAGE_NAMES, UI } from '../lib/i18n';
 import { EXTRA_UI } from '../lib/i18nExtra';
 import { supabase } from '../lib/supabase';
+import { LoginBackdrop } from './LoginBackdrop';
 
 interface DemoLoginScreenProps {
   initialCourse?: string;
@@ -146,8 +147,9 @@ export function DemoLoginScreen({
   };
 
   return (
-    <div className="min-h-screen iikds-login-bg flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md rounded-3xl bg-white shadow-2xl shadow-indigo-950/35 p-7 sm:p-9 animate-gentle-pop">
+    <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-4 sm:p-6">
+      <LoginBackdrop />
+      <div className="relative z-10 w-full max-w-md rounded-3xl bg-white/95 backdrop-blur-md border border-white/80 shadow-2xl shadow-indigo-900/15 p-7 sm:p-9 animate-gentle-pop">
         <div className="flex flex-col items-center text-center mb-6">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 flex items-center justify-center text-white shadow-md mb-3">
             <Compass className="w-6 h-6" />
